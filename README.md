@@ -8,7 +8,7 @@
 
 **[在线体验](https://research-agent.top/v3/) · [浏览 V3 源码](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3) · [下载 V3 完整 ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-v3.zip) · [本地安装](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/README.md#本地启动)**
 
-> **版本选择**　最新研读工作台在 `hengjian-v3` 分支。上方文件列表若显示 `main`，对应的是经典版。请使用上面的 V3 下载链接获取新版。[经典版说明](README-classic.md)
+> **版本选择**　最新研读工作台在 `hengjian-v3` 分支。若上方显示 `main`，绿色 Code 按钮默认下载经典版。请使用上面的 V3 下载链接获取新版。[经典版说明](README-classic.md)
 
 [上手示例](#上手示例) · [联合研读](#联合研读) · [研究与写作](#研究与写作) · [系统架构](#系统架构) · [源码与运行](#源码与运行) · [验证与边界](#验证与边界)
 
@@ -88,28 +88,48 @@ flowchart TD
 - **多篇问答**把来源编号关联到选定文档。逐项比较模式会解析对比表结构，检查引用是否属于对应文献。[选文校验](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/multi_scope.py) · [多篇问答](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/multi_study.py) · [对比表校验](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/comparison_contract.py)
 - **综述与写作**按任务组织证据。领域综述标出待核项，写作模块使用文献编号检查草稿中的引用和数值。[领域洞察](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/insight_service.py) · [写作服务](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/writing_service.py) · [数值核对](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/numeric_validation.py)
 
+## 本地启动
+
+[下载 V3 ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-v3.zip)，完整解压后进入含 `run_demo.py` 的目录。使用 Python 3.11 或 3.12，在 Windows PowerShell 运行以下命令。
+
+~~~powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe run_demo.py
+~~~
+
+在 macOS 或 Linux 使用以下命令。
+
+~~~bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python run_demo.py
+~~~
+
+浏览器打开 [本机工作台](http://127.0.0.1:18985/v3/)，点击 **游客体验**。结束时在终端按 Ctrl + C。
+
+### 第一次打开可以试什么
+
+1. 在首页「继续研究」里打开《Attention Is All You Need》。本地示例将目录名 `1706.03762.pdf` 关联到随包提供的 V7。进入阅读器后，点左侧「表」并选择 Table 2，核对第 8 页的英译德成绩。
+2. 在文献库中搜索 `Attention Is All You Need`，点击「详情」。引用星图使用 38 篇题录的快照，其中随包默认关联全文的是这篇 Transformer 论文。
+3. 打开写作助手的「实验数据图表」，上传 `examples/` 中以 `01-` 开头的 CSV，选择柱状图并生成图表。检查两行数据 27.3 和 28.4。
+
+演示入口仅监听本机，数据保存在 `local-data/demo/`。模型接口在此入口关闭。领域洞察的三篇人工示范可到[在线工作台](https://research-agent.top/v3/)选择「游客体验 → 领域洞察 → 查看人工示范」。历史示范和实时模型生成分别标识。
+
+### 已有早期 ZIP
+
+如果目录中有 `site_v3.py` 和 `examples/1706.03762v7.pdf`，但没有 `run_demo.py`，可下载 [启动脚本](https://github.com/alonely384-ui/campus-agent/raw/refs/heads/hengjian-v3/run_demo.py) 放在项目根目录，并将 [公开文件清单](https://github.com/alonely384-ui/campus-agent/raw/refs/heads/hengjian-v3/examples/public-files.json) 放进 `examples/` 后按上文启动。早期版本中的阅读器和题录字段可能不同，完整体验请使用新版 ZIP。
+
 ## 源码与运行
 
-使用 Python 3.11 或 3.12。以下命令获取 V3 并安装独立依赖。
+使用 Git 获取最新研读工作台时，请指定 V3 分支。
 
 ~~~bash
 git clone --branch hengjian-v3 --single-branch https://github.com/alonely384-ui/campus-agent.git hengjian
 cd hengjian
-python -m venv .venv
 ~~~
 
-在 Windows PowerShell 中继续运行以下命令。
-
-~~~powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-New-Item -ItemType Directory -Path .\local-data -Force | Out-Null
-$env:HJ_STORAGE = (Resolve-Path .\local-data).Path
-$env:HJ_DATABASE = Join-Path $env:HJ_STORAGE 'auth.db'
-$env:HJ_ORIGIN = 'http://127.0.0.1:18985'
-.\.venv\Scripts\python.exe -c "from fastapi import FastAPI; import site_v3, uvicorn; root = FastAPI(); root.mount('/v3',site_v3.app); uvicorn.run(root,host='127.0.0.1',port=18985)"
-~~~
-
-打开 [本地工作台](http://127.0.0.1:18985/v3/)，选择游客体验。云端生成使用服务端配置的模型接口，公开 PDF 需要配置文件清单。本地安装使用独立数据库。[配置与验证指南](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/README.md#本地启动)
+[查看 V3 运行环境与服务配置](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/README.md#独立服务配置)
 
 | 从哪里开始读代码 | 主要内容 |
 | --- | --- |
