@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>衡简 · 引用星图</title>
+  <link rel="stylesheet" href="atlas.css" />
+  <nav>
+    <strong>
+      <svg width="38" height="42" viewBox="0 0 40 42" stroke="#153157" stroke-width="1.7" fill="none">
+        <circle cx="20" cy="19" r="16" />
+        <ellipse cx="20" cy="19" rx="8" ry="17" transform="rotate(28 20 19)" />
+        <ellipse cx="20" cy="19" rx="19" ry="6" transform="rotate(-24 20 19)" stroke="#bb872d" />
+        <path d="M8 39H32M20 35V39M8 4L32 34" />
+        <circle cx="20" cy="19" r="3" fill="#bd8b33" /></svg
+      >衡简</strong
+    >
+    <a href="index.html">⌂　首页</a>
+    <a href="library.html">▤　文献库</a>
+    <a class="on" href="atlas.html">◎　引用星图</a>
+    <a href="insight20/index.html">◇　领域洞察</a>
+
+  </nav>
+  <header><script src="shared.js"></script>
+    <button id="toggleNav" aria-label="切换论文列表">☰</button>
+    <b>论文研读　 /　 引用星图</b>
+    <small id="statusMsg" class="push"></small>
+    <button id="exportPNG">导出高清 PNG</button>
+  </header>
+  <div class="bar">
+    <h1 hidden>全库图谱</h1>
+    <div class="group">
+      <button id="allScope" title="查看全库引用网络" class="on">全库图谱</button>
+      <button id="openScope">局域图谱 ▾</button>
+    </div>
+    <small id="count"> </small>
+    <button id="sky" aria-pressed="true">✦ 星空</button>
+    <input id="q" class="push" type="search" placeholder="搜索标题或编号…" />
+    <label class="hide">标题密度</label>
+    <input id="density" type="range" min="5" max="38" value="15" aria-label="标题密度" />
+    <div class="group">
+      <button id="flat" class="on">二维</button>
+      <button id="space">立体星团</button>
+      <button id="orbit">知识轨道</button>
+    </div>
+  </div>
+  <main>
+    <section class="dark">
+      <div id="dirs">
+        <button data-v="all">全部</button>
+        <button id="outBtn" data-v="out"></button>
+        <button id="inBtn" data-v="in"></button>
+      </div>
+      <canvas id="c"> </canvas>
+      <div id="hint"></div>
+      <div id="zoom" class="group">
+        <button id="plus">＋</button>
+        <button id="minus">−</button>
+        <button id="reset" title="还原视角和节点排版">⟲</button>
+      </div>
+      <div class="legend">
+        <i style="color: #b57b28">●</i> 选中论文　 <i style="color: #287a83">━</i> 引用它的论文　
+        <i style="color: #b57b28">━</i> 它引用的论文　 ○ 大小表示全库 PageRank
+      </div>
+    </section>
+    <aside>
+      <small><span id="ref"></span></small>
+      <h2 id="titleText"></h2>
+      <div id="readerActions"></div>
+      <div id="stats" class="stat"></div>
+      <div class="pathbar">
+        <b>引用路径</b>
+        <button id="trace">选为起点</button>
+        <button id="traceClear" hidden>清除</button>
+      </div>
+      <div id="routeStatus"></div>
+      <div id="routePanel" hidden></div>
+      <button id="focus">以此为中心　↗</button>
+      <div hidden id="localPanel"></div>
+      <details id="starBoard" open>
+        <summary>关键论文榜</summary>
+        <div id="starTabs" aria-label="排名指标"></div>
+        <p id="starRule"></p>
+        <div id="starRows"></div>
+      </details>
+
+      <div id="groupView" hidden></div>
+      <details>
+        <summary>全部论文 · 点击阅读</summary>
+        <div id="readingList"></div>
+      </details>
+      <hr />
+      <div class="row">
+        <b>直接关联</b>
+        <small class="push">点击切换论文</small>
+      </div>
+      <div id="list"></div>
+    </aside>
+  </main>
+  <footer>
+    <div id="timeRow">
+      <button id="play">▷ 演化</button>
+      <small>2016</small>
+      <input type="range" min="2016" max="2026" value="2026" id="year" aria-label="截至年份" />
+      <b id="yr"> </b>
+      <small class="hide">年份按 arXiv 编号估算</small>
+    </div>
+    <div hidden id="batchCaption"></div>
+    <div id="looks" role="group" aria-label="星体样式">
+      <button data-style="sun">恒星</button>
+      <button data-style="planet">行星</button>
+      <button data-style="ink">星点</button>
+      <button data-style="old">原版</button>
+    </div>
+    <button id="mode">切换宽画布</button>
+  </footer>
+  <dialog id="picker">
+    <div class="row">
+      <h1 style="display: block">生成局域图谱</h1>
+      <button class="push" onclick="this.closest('dialog').close()">关闭 ×</button>
+    </div>
+    <p>从文献库选择 2–20 篇，单独计算这一批的引用、基石和边缘衍生论文。</p>
+    <div class="row">
+      <button id="demo">前 20 篇建图</button>
+      <button id="pick20">勾选前 20 篇</button>
+      <button id="clearBatch">清空</button>
+    </div>
+    <div id="uploadBox">
+      <input type="file" multiple id="pdfs" accept=".pdf" />
+      <button id="upload">上传并解析</button>
+      <div id="uploadNote"></div>
+    </div>
+    <p id="staticNote" hidden>离线预览可选库内论文。解析新 PDF 请通过本机预览服务打开。</p>
+    <input type="search" id="findPaper" placeholder="筛选库内论文" />
+    <div id="papers"></div>
+    <br />
+    <div class="row">
+      <small id="selectedN"> </small>
+      <button class="primary push" id="build">生成局域图谱</button>
+    </div>
+  </dialog>
+  <script src="atlas.js"></script>
+  <script src="atlas-tools.js"></script>
+</html>
+<link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="models.css"><link rel="stylesheet" href="theme.css"><script type="module" src="models.js"></script><script defer src="theme.js"></script>

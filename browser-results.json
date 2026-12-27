@@ -1,0 +1,168 @@
+{
+  "origin": "http://127.0.0.1:65157",
+  "tests": [
+    {
+      "name": "atlas.three_topics_and_three_styles",
+      "pass": true,
+      "groups": {
+        "sizes": [
+          15,
+          12,
+          9,
+          2,
+          0
+        ],
+        "titles": [
+          "预训练与规模扩展 · 注意力机制",
+          "推理与对齐 · 效率优化",
+          "注意力机制 · 多模态"
+        ]
+      },
+      "legend": [
+        "✦ 预训练与规模扩展 · 注意力机制 · 15",
+        "✦ 推理与对齐 · 效率优化 · 12",
+        "✦ 注意力机制 · 多模态 · 9"
+      ],
+      "darkHashes": [
+        {
+          "style": "sun",
+          "sky": "dark",
+          "sha256": "a4df91b3b343f4ae08fc3bea4f0a773276b9a282bfb50289b127bc36e2ad7202",
+          "bytes": 946814
+        },
+        {
+          "style": "planet",
+          "sky": "dark",
+          "sha256": "d04c68cad926549170195ad3445ec062ee5c9903099627245b3ae423be42cd8e",
+          "bytes": 934166
+        },
+        {
+          "style": "ink",
+          "sky": "dark",
+          "sha256": "dca719eb7e508407b90ef9bf52cdf62f981a70ced7d90339fd03c19eaab34b37",
+          "bytes": 926178
+        }
+      ],
+      "lightHashes": [
+        {
+          "style": "sun",
+          "sky": "light",
+          "sha256": "8e49411b56f9c577c25d373c8e4af8efb41e37d7bbe1bd10b5d7c6ef11f4706c",
+          "bytes": 1067610
+        },
+        {
+          "style": "planet",
+          "sky": "light",
+          "sha256": "32957757b4c3d9493f14df6507730a429e5e80450852f140f161ad9006bfe9e3",
+          "bytes": 1039386
+        },
+        {
+          "style": "ink",
+          "sky": "light",
+          "sha256": "f6d3b8c3f849f82d39157a6eacad8ca98b0a6f9a3aa5f270d3097439804d329f",
+          "bytes": 1032002
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "flash_guard.chat.html",
+      "pass": true,
+      "before": {
+        "ready": false,
+        "mainVisibility": "hidden",
+        "sidebarVisibility": "hidden",
+        "placeholder": "\"正在准备研读工作区\"",
+        "htmlBackground": "rgb(247, 249, 255)",
+        "headers": 1
+      },
+      "after": {
+        "ready": true,
+        "mainVisibility": "visible",
+        "headers": 1,
+        "bodyTheme": true
+      },
+      "pageErrors": []
+    },
+    {
+      "name": "flash_guard.local-study.html",
+      "pass": true,
+      "before": {
+        "ready": false,
+        "mainVisibility": "hidden",
+        "sidebarVisibility": "hidden",
+        "placeholder": "\"正在准备研读工作区\"",
+        "htmlBackground": "rgb(247, 249, 255)",
+        "headers": 1
+      },
+      "after": {
+        "ready": true,
+        "mainVisibility": "visible",
+        "headers": 1,
+        "bodyTheme": true
+      },
+      "pageErrors": []
+    },
+    {
+      "name": "reader.localization_zoom_reload_atomic_swap",
+      "pass": true,
+      "initial": {
+        "currentPage": 4,
+        "zoom": 1,
+        "urlPage": "4",
+        "claimInView": true,
+        "pageInView": true,
+        "claimText": "",
+        "canvasWidth": 1135
+      },
+      "zoom90": {
+        "currentPage": 4,
+        "zoom": 0.9,
+        "urlPage": "4",
+        "claimInView": true,
+        "pageInView": true,
+        "claimText": "",
+        "canvasWidth": 1021
+      },
+      "zoom100": {
+        "currentPage": 4,
+        "zoom": 1,
+        "urlPage": "4",
+        "claimInView": true,
+        "pageInView": true,
+        "claimText": "",
+        "canvasWidth": 1135
+      },
+      "atomic": {
+        "minChildren": 4,
+        "mutations": 1,
+        "hasCanvas": true,
+        "hasTextLayer": true,
+        "ready": "1"
+      },
+      "jumped": {
+        "currentPage": 7,
+        "urlPage": "7",
+        "page7Ready": true
+      },
+      "reloaded": {
+        "currentPage": 7,
+        "urlPage": "7",
+        "page7Ready": true
+      },
+      "pageErrors": []
+    }
+  ],
+  "externalRequests": [],
+  "errors": [],
+  "failedResponses": [
+    {
+      "status": 404,
+      "url": "http://127.0.0.1:65157/paper/1706.03762.pdf/page/4/preview"
+    },
+    {
+      "status": 404,
+      "url": "http://127.0.0.1:65157/paper/1706.03762.pdf/page/7/preview"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><head><script src="shared.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>阅读中心 · 衡简</title>
+<link rel="stylesheet" href="navigation.css"><link rel="stylesheet" href="theme.css">
+<style>
+body{margin:0;min-height:100vh}*{box-sizing:border-box}
+.shelf{max-width:1280px;margin:auto;padding:24px 4% 60px}
+.shelf a{color:inherit;text-decoration:none}
+.shelf h1,.shelf h2,.book strong{font-family:var(--hj-serif)}
+.shelf h1{font-size:32px;margin:0}.shelf h2{display:flex;align-items:center;gap:12px;font-size:22px;margin:26px 0 16px}
+.shelf h2 i{color:var(--hj-red);font:italic 17px Georgia}
+.shelf h2:after{content:"";height:1px;flex:1;background:var(--hj-line)}
+.line,.tools-r,.paper,.book{display:flex;align-items:center;gap:12px}.line{justify-content:space-between}
+.shelf .upload,.tools-r>*{border:1px solid var(--hj-line);background:#ffffffce;padding:10px 16px;border-radius:22px;font-size:14px;font-family:inherit;color:inherit}
+.shelf .upload{background:#193153;color:white;font-size:14px}.tools-r{flex-wrap:wrap;margin-bottom:16px}.tools-r input{flex:1;min-width:155px}.tools-r select{max-width:185px}.tools-r button{cursor:pointer}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:16px}
+.book{border:1px solid #d2def1;background:linear-gradient(120deg,#e2ebf8,#fbfcff);padding:18px;border-radius:16px;box-shadow:0 7px 18px #284d7b0b;gap:20px}
+.book canvas{width:82px;height:110px;background:linear-gradient(#fff 16%,transparent 16% 85%,#fff 85%),repeating-linear-gradient(white 0 4px,#e3e9f1 4px 5px);box-shadow:-3px 2px #99afc6,0 7px 13px #18355226;object-fit:contain}
+.book strong{font-size:17px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.book div,.paper strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.shelf small,.shelf p{color:#536988;font-size:14px}.book small{display:block;margin-top:12px}
+.book canvas{background-color:white}.shelf progress{display:block;width:100%;height:5px;margin-top:10px;accent-color:#a93224}
+.paper{padding:17px 10px;border-bottom:1px solid #dce4ef;font-size:15px}.paper svg{width:21px;fill:none;stroke:#496080;stroke-width:1.6}.paper small{max-width:25%;overflow-wrap:anywhere}.paper span{color:#8e271f;font-size:14px}
+.paper:hover,.book:hover{background:#edf3fd}.hj-sub a[aria-current]{color:var(--hj-red);font-weight:bold}
+@media(max-width:640px){.paper{gap:7px}.paper small{font-size:12px}.shelf h1{font-size:25px}.cards{grid-template-columns:1fr}}
+</style><script defer src="navigation.js"></script><script defer src="theme.js"></script><script defer src="public-reader.js"></script><script defer src="reading.js"></script><link rel="stylesheet" href="shared.css"></head>
+<body><main><div class="shelf">
+<div class="line"><h1>阅读中心</h1><a class="upload" href="library.html#p17UploadQueue">＋ 导入论文</a></div>
+<nav id="bookTabs"><a href="#shelf">我的书架</a><a href="#all">全部论文</a><a href="#history">阅读历史</a></nav>
+  <section id="resume"  hidden><h2>继续阅读 <i>01</i></h2><div class="cards" id="recentBooks"></div></section>
+<h2><span id="shelfTitle">全部论文</span> <i id="count"></i></h2>
+<div class="tools-r"><input type="search" id="findPaper" placeholder="搜索论文标题、作者或文件名" aria-label="搜索论文"><select id="group" aria-label="研究项目"><option value="">全部项目</option></select><select id="sort" aria-label="排序"><option value="recent">最近阅读</option><option value="title">标题排序</option></select><button id="layout">卡片视图</button></div>
+<div id="papersList">正在读取文献库…</div></div></main></body></html>

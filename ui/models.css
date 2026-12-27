@@ -1,0 +1,16 @@
+.hj-model{display:inline-flex;position:relative;align-items:center;vertical-align:middle;max-width:270px}
+.hj-native-model{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;overflow:hidden!important}
+.hj-model-trigger{display:flex!important;align-items:center;gap:10px!important;border:0!important;background:none!important;padding:0 12px!important;min-height:36px;white-space:nowrap;color:#101a30!important;font:600 18px/1.2 Georgia,SimSun!important;cursor:pointer}
+.hj-model-trigger img{width:31px;height:31px;object-fit:contain;flex-shrink:0}
+.hj-model-trigger img+img{width:19px;margin-left:-8px}
+.hj-model-trigger i{font:18px sans-serif;margin-left:4px}
+.hj-model-menu{position:absolute;right:0;top:calc(100% + 17px);z-index:200;min-width:280px;border:1px solid #c7d6eb;border-radius:18px;padding:7px;background:#f9fbff;backdrop-filter:blur(25px);box-shadow:0 14px 40px #16365f30}
+.hj-model-menu[hidden]{display:none!important}
+.hj-model-option{width:100%;display:flex;align-items:center;gap:11px;padding:11px!important;border:0!important;background:none;color:#182b49;text-align:left;font:14px Georgia,SimSun;cursor:pointer;border-radius:11px!important}
+.hj-model-option:hover{background:#e5edfa}
+.hj-model-option img{width:26px;height:26px}
+.hj-model-option img+img{width:17px;margin-left:-8px}
+.hj-model-option small{display:block;color:#6c7b92;font:11px/1.7 "Microsoft YaHei";margin:4px 0 0}
+.hj-model-option:disabled{opacity:.8;cursor:not-allowed}
+@media(max-width:700px){.hj-model-trigger{font-size:17px!important;padding:0 4px!important;gap:7px!important}.hj-model-trigger img{width:26px;height:26px}}
+

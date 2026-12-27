@@ -1,0 +1,34 @@
+#p17AppRoot{position:relative;max-width:1540px;margin:auto;color:#172c49}
+#p17AppRoot .page-head h1{font:700 30px var(--hj-serif,SimSun)}
+#p17AppRoot .p17-auth-bar{position:absolute;right:27px;top:24px;background:none;border:0;padding:0;box-shadow:none;font-size:13px;color:#65758d}
+#p17AppRoot :is(#p17AuthForm,#p17GuestBtn,#p17AuthQuota),#p17AppRoot [hidden]{display:none!important}
+#p17AppRoot .hj-import{padding:0;border:0;background:none;box-shadow:none}
+.hj-import summary{list-style:none;cursor:pointer;border-radius:22px;background:#213b60;color:white;padding:10px 18px;width:max-content}
+.hj-import p,.hj-details p{font-size:14px;color:#526888;line-height:1.8}
+#p17AppRoot .hj-import[open]{padding:16px;background:#f3f7ff;border:1px dashed #a2badb}
+#p17AppRoot .p17-tabs{min-height:40px;margin-bottom:16px}
+@media(min-width:901px){#p17AppRoot .hj-import:not([open]) summary{position:absolute;right:26px;top:76px}}
+#p17AppRoot .p17-tab-btn{border-radius:22px;padding:9px 18px}
+#p17AppRoot .p17-toolbar{gap:9px;margin-bottom:12px}
+#p17AppRoot .p17-toolbar :is(input[type=search],select){border:1px solid #d6e2f3;border-radius:16px;padding:7px 12px;color:#283e60;background:#f9fbff;max-width:100%}
+#p17AppRoot #p17SearchInput{flex:1;min-width:155px}
+#p17PublicList.lib-list{gap:0}
+#p17PublicList .lib-row{padding:16px 8px;flex-wrap:wrap;border:none;background:none;border-bottom:1px solid #dde5f1;border-radius:0;cursor:grab}
+#p17PublicList .lib-row:hover,#p17PublicList .lib-row:has(input:checked){background:#f1f6fd}
+#p17PublicList .p17-row-main{flex:1 1 320px;min-width:0}
+#p17PublicList .p17-row-title{font:600 16px/1.45 Georgia,SimSun;white-space:normal;overflow-wrap:anywhere}
+#p17PublicList a{color:#142946;text-decoration:none}
+#p17PublicList a:hover{text-decoration:underline}
+#p17PublicList .meta{margin-top:6px;overflow-wrap:anywhere}
+#p17PublicList .act{flex-wrap:wrap;gap:5px}
+#p17PublicList .p17-prog-sel{color:#405578;background:none;border:0}
+#p17PublicList .p17-card-item{background:linear-gradient(145deg,#fdfdfb,#eef4fc);border:1px solid #dee6f2;border-left:5px solid #708aab;border-radius:10px;padding:18px;justify-content:space-between;min-height:180px}
+#p17PublicList .p17-card-item .p17-row-main{flex:auto}
+#p17BatchBar{position:sticky;top:0;z-index:5;background:#edf4ff;border:1px solid #c9d9ee;border-radius:14px;padding:10px;flex-wrap:wrap}
+#p17BatchBar>div{display:flex;flex-wrap:wrap;gap:5px}
+#hjTarget{max-width:160px}
+#folders button.over,#hjImport.over{outline:2px solid #a6362b;outline-offset:-2px}
+#folders{font-size:13px;color:#627690}
+.hj-details{margin:0 0 0 auto;width:min(440px,92vw);height:100dvh;max-height:100dvh;box-sizing:border-box;padding:36px;background:#f9fbff;color:#142946;border:0;box-shadow:-10px 0 40px #15315124;overflow-wrap:anywhere}
+.hj-details::backdrop{background:#15294835;backdrop-filter:blur(3px)}
+.hj-details h2{font:600 24px/1.4 Georgia,SimSun}

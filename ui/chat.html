@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="preload" href="navigation.js" as="script">
+<link rel="preload" href="study-chat.js" as="script">
+<link rel="preload" href="theme.js" as="script">
+<link rel="preload" href="model-picker.js" as="script">
+<link rel="preload" href="study-chat.css" as="style">
+<script src="shared.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>衡简 · 智能研读</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <!-- 故意不用 React/Vue：第 3 周的目标是"能公网访问"，
+       不是"前端写得漂亮"。等核心功能稳了再考虑换框架。 -->
+  <!-- 全站设计系统：变量 + reset + 基础组件。必须在本页 <style> 之前，
+       页面规则才能覆盖它。 -->
+  <link rel="stylesheet" href="design-system.css" />
+  <!-- 侧栏宽度要在首帧之前就填进 :root，否则会先按默认 264px 画一帧再跳到用户设的宽度。
+       这段必须内联且放在样式表之后——独立 JS 文件会晚于首帧执行。 -->
+  <script>
+    (function () {
+      try {
+        var w = parseInt(localStorage.getItem('campus-agent-sidebar-w-v1') || '', 10);
+        if (w >= 200 && w <= 520) {
+          document.documentElement.style.setProperty('--sidebar-w', w + 'px');
+        }
+        // 对话正文宽度同理：右侧拖拽条拖到哪里，刷新后首帧就是这个宽度
+        var cw = parseInt(localStorage.getItem('campus-agent-chat-w-v1') || '', 10);
+        if (cw >= 520 && cw <= 1400) {
+          document.documentElement.style.setProperty('--chat-w', cw + 'px');
+        }
+      } catch (e) { /* 隐私模式读不到 localStorage，用默认宽度 */ }
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* 布局骨架（侧栏 / 主区 / 输入坞）在 design-system.css 的「侧栏布局组件」段，
+       这里只管本页的消息气泡、证据卡、角色时间线与两个弹层。 */
+    body { font-family: var(--font-sans); }
+
+    #chat {
+      /* 宽度交给父级 .main__inner 决定（它跟着 --chat-w 走）。
+         这里再写 max-width 会因 id 选择器特性更高而把拖拽结果盖掉——
+         2026-10-30 实测踩到：拖动时输入坞变宽了，答句却一直卡在 820px。 */
+      flex: 1; width: 100%; overflow-y: auto;
+      padding: 0; display: flex; flex-direction: column; gap: 12px;
+    }
+    .msg { max-width: 82%; padding: 11px 15px; border-radius: var(--radius-card);
+           line-height: 1.6; white-space: pre-wrap; word-break: break-word; font-size: 15px; }
+    .user { align-self: flex-end; background: var(--brand-grad); color: var(--text-on-brand);
+            border-bottom-right-radius: 6px; box-shadow: 0 4px 14px rgba(26, 115, 232, .28); }
+    .bot  { align-self: flex-start; background: var(--bg-surface); color: var(--text-primary);
+            border: 1px solid var(--border-color); border-bottom-left-radius: 6px;
+            box-shadow: var(--shadow-card); }
+    .trace { align-self: flex-start; font-size: 12px; color: var(--text-muted);
+             background: var(--bg-muted); border-radius: var(--radius-control); padding: 8px 12px;
+             font-family: var(--font-mono); max-width: 82%; white-space: pre-wrap; }
+    .err { align-self: center; color: var(--danger); font-size: 13px; }
+
+    /* 证据卡片：回答下方的"可核验"区块 —— 评委一眼能看到检索到了什么 */
+    .evidence { align-self: flex-start; width: 82%; display: flex; flex-direction: column;
+                gap: 8px; margin-top: -4px; }
+    .ev { background: var(--bg-surface); border: 1px solid var(--border-color);
+          border-left: 3px solid var(--brand);
+          border-radius: var(--radius-control); padding: 11px 13px; box-shadow: var(--shadow-card); }
+    .ev.miss { border-left-color: var(--danger); }
+    .ev-head { font-size: 12px; color: var(--text-muted); display: flex; gap: 10px; flex-wrap: wrap; }
+    .ev-head b { color: var(--brand); font-weight: 600; }
+    .ev-text { font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-top: 6px;
+               max-height: 96px; overflow: hidden; position: relative; }
+    /* 点卡片任何空白处展开/收起长证据（不用精准点到正文那几行） */
+    .ev-clickable { cursor: pointer; }
+    .ev-clickable.open .ev-text { max-height: none; }
+    .ev-badge { font-size: 11px; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-muted); color: var(--text-muted); }
+    .ev-open { font-size: 11px; padding: 1px 8px; border-radius: var(--radius-sm); background: var(--brand);
+               color: #fff; text-decoration: none; white-space: nowrap; }
+    .ev-open:hover { background: var(--brand-active); }
+    /* 目录条目没有对应 PDF，按钮退化成灰字，避免点进去报 Missing PDF */
+    .ev-open--off { background: var(--bg-muted); color: var(--text-subtle); cursor: default; }
+
+    /* ---------- 角色时间线：四智能体协作过程可核验 ----------
+       官方赛题「AI 技术深度」点名要「多智能体协同」。这里把 Planner/Retriever/
+       Extractor/Verifier/Writer 每一步摊开，谁做了什么、花了多久，一眼能看到。 */
+    .roles { align-self: flex-start; width: 82%; background: var(--bg-surface); border: 1px solid var(--border-color);
+             border-radius: var(--radius-control); padding: 11px 13px; box-shadow: var(--shadow-card); }
+    .roles-head { font-size: 12px; color: var(--text-muted); display: flex; gap: 10px;
+                  align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+    .roles-head b { color: var(--text-primary); font-size: 13px; font-weight: 600; }
+    .role-status { font-size: 11px; padding: 2px 9px; border-radius: var(--radius-chip);
+                   background: var(--success-bg); color: var(--success); font-family: var(--font-mono); }
+    .role-list { display: flex; flex-direction: column; gap: 0; }
+    .role { display: flex; gap: 10px; padding: 7px 0; position: relative; }
+    .role + .role { border-top: 1px solid var(--border-color-alt); }
+    /* 左侧圆点 + 竖线，画出"流水线"的视觉 */
+    .role-dot { flex: 0 0 18px; display: flex; flex-direction: column; align-items: center; }
+    .role-dot i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand);
+                  margin-top: 5px; display: block; }
+    .role.fail .role-dot i { background: var(--danger); }
+    .role-dot span { flex: 1; width: 2px; background: var(--border-color); margin-top: 3px; }
+    .role:last-child .role-dot span { display: none; }
+    .role-body { flex: 1; min-width: 0; }
+    .role-title { font-size: 12px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .role-title b { color: var(--text-primary); font-weight: 600; }
+    .role-ms { color: var(--text-subtle); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .role-text { font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; margin-top: 2px;
+                 word-break: break-word; }
+    .role.fail .role-text { color: var(--danger); }
+
+    /* 多选列表与输入坞的间距（.pick 的定位与外观在 design-system.css 的 .dock 段） */
+    .pick { position: relative; }
+    .pick > summary { list-style: none; cursor: pointer; white-space: nowrap; user-select: none; }
+    .pick > summary::-webkit-details-marker { display: none; }
+    .pick-list { position: absolute; left: 0; width: 360px; max-width: calc(100vw - 24px); max-height: 260px; overflow: auto;
+                 background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-card);
+                 box-shadow: var(--shadow-pop); padding: 6px; z-index: 10; }
+    .pick-list label { display: flex; gap: 8px; align-items: center; padding: 6px 8px; font-size: 13px;
+                       border-radius: var(--radius-sm); cursor: pointer; }
+    .pick-list label:hover { background: var(--bg-surface-2); }
+    .pick-list input { margin: 0; }
+
+    /* 对比表：模型输出 Markdown 表格时渲染成真正的表格 */
+    /* 手机上表格容易挤爆，外面套一层横向滚动，表头吸顶、首列固定，长文自动换行 */
+    .table-wrap { margin: 10px 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--border-color);
+                  border-radius: var(--radius-control); background: var(--bg-surface); }
+    table.cmp { border-collapse: collapse; font-size: 13px; width: 100%; min-width: 520px; }
+    table.cmp th, table.cmp td { border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);
+                                 padding: 8px 10px; text-align: left; vertical-align: top;
+                                 line-height: 1.5; word-break: break-word; max-width: 260px; }
+    table.cmp tr:last-child td { border-bottom: none; }
+    table.cmp th:last-child, table.cmp td:last-child { border-right: none; }
+    table.cmp tr:first-child th { background: var(--brand-soft); font-weight: 600;
+                                  position: sticky; top: 0; z-index: 2;
+                                  border-bottom: 2px solid var(--brand); }
+    table.cmp td:first-child { background: var(--bg-surface-2); font-weight: 500; }
+    table.cmp tbody tr:nth-child(even) td, table.cmp tr:nth-child(even) td { background: var(--gray-25); }
+    table.cmp tr:hover td { background: var(--brand-soft); }
+
+    /* ---------- 回答分区：外露【结论】+【下一步】，其余折叠 ----------
+       2026-11-16 用户要求「我要的是首和尾，其他隐藏，没有则无」。
+       样式与 web/chat-core.js 的 renderAnswer 一一对应，compare.html 复用同一套类名。 */
+    .ans { display: flex; flex-direction: column; gap: 8px; }
+    .ans-lead { white-space: pre-wrap; }
+    .ans-tag { display: inline-block; margin-right: 6px; font-size: 12px; font-weight: 600;
+               color: var(--brand-text); }
+    .ans-tail { white-space: pre-wrap; border-left: 2px solid var(--brand-soft); padding-left: 10px;
+                color: var(--text-secondary); font-size: 14px; }
+    .ans-tail--empty { color: var(--text-subtle); font-size: 13px; border-left-color: var(--border-color); }
+    .ans-fold { display: flex; flex-direction: column; gap: 10px; }
+    .ans-fold[hidden] { display: none; }
+    /* 没有内容的段（模型没给这一段）不占位、不留空标签 */
+    .ans-part[hidden] { display: none; }
+    /* 流式期间【下一步】还没流出来时挂这个类，先写「正在生成…」 */
+    .ans-tail--pending { color: var(--text-subtle); font-size: 13px; border-left-color: var(--border-color); }
+    .ans-part__body { white-space: pre-wrap; font-size: 14px; color: var(--text-secondary); }
+    .ans-toggle { align-self: flex-start; font-size: 12px; padding: 4px 12px; cursor: pointer;
+                  border: 1px solid var(--border-color); border-radius: var(--radius-chip);
+                  background: var(--bg-surface); color: var(--text-secondary); }
+    .ans-toggle:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    /* 证据超过 3 条时被折叠的那几张（chat-core.js 的 renderEvidence 只加类名） */
+    .ev--more { display: none; }
+    .ev-more { align-self: flex-start; font-size: 12px; padding: 5px 12px; cursor: pointer;
+               border: 1px solid var(--border-color); border-radius: var(--radius-chip);
+               background: var(--bg-surface); color: var(--text-secondary); }
+    .ev-more:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    /* 装填案例后给输入框一个短促的底色闪烁，让用户看见"填进去了" */
+    .dock__ta--filled { background: var(--brand-soft); transition: background 900ms var(--ease); }
+  </style>
+  <link rel="stylesheet" href="research-ui.css" />
+<script src="r12-ui.js"></script><link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="navigation.css?v=20261225f1"><link rel="stylesheet" href="theme.css?v=20261225f1"><link rel="stylesheet" href="models.css?v=20261225f1"><link rel="stylesheet" href="study-chat.css?v=20261225f1">
+<style>
+html{background:#f7f9ff}
+body.hj-theme{background:#f7f9ff}
+html:not(.hj-page-ready) body>.app__main,
+html:not(.hj-page-ready) body>#sidebar{visibility:hidden}
+html:not(.hj-page-ready):after{content:"正在准备研读工作区";position:fixed;top:36%;left:50%;transform:translateX(-50%);color:#536b89;font:15px system-ui}
+</style>
+<noscript><style>html body>.app__main,html body>#sidebar{visibility:visible!important}html:after{display:none}</style></noscript>
+</head>
+<body class="app research-app research-home hj-theme">
+  <!-- 左侧栏：功能入口 + 对话历史。折叠状态记在 localStorage(is-collapsed) 里，
+       刷新后保持，和 DeepSeek 官网一致。图标沿用系统里的符号，不引外部字体。 -->
+  <aside class="sidebar" id="sidebar" aria-label="功能导航与对话历史">
+    <div class="sb-head">
+      <a class="sb-logo" href="index.html" title="科研小助手">
+        <img class="sb-logo__mark" src="logo.svg" alt="" width="26" height="26">
+        <span class="sb-logo__name">科研小助手</span>
+      </a>
+      <button class="sb-toggle" id="sbToggle" title="收起侧栏（Ctrl+Shift+B）" aria-label="收起侧栏">☰</button>
+      <button class="sb-toggle sb-head-act" id="sbToggleAct" title="展开侧栏（Ctrl+Shift+B）" aria-label="展开侧栏">☰</button>
+    </div>
+
+    <button class="sb-new" id="newChat" title="清空当前对话，开启新的会话">
+      <span class="sb-new__plus">＋</span>
+      <span class="sb-new__txt">开启新对话</span>
+    </button>
+
+    <div class="sb-group sb-group--nav">
+      <a class="sb-item" id="openLib" href="library.html" title="上传、查看、删除论文（支持批量，自动查重）">
+        <span class="sb-item__ico">▤</span><span class="sb-item__txt">论文库</span>
+      </a>
+      <a class="sb-item" id="openDisc" href="discover.html" title="按论文名下载、批量下参考文献、看新论文推荐（1.4）">
+        <span class="sb-item__ico">◎</span><span class="sb-item__txt">发现</span>
+      </a>
+      <a class="sb-item" id="openGraph" href="atlas.html"
+         title="论文引用关系图谱：谁引用了谁、哪些是基石节点（1.5）">
+        <span class="sb-item__ico">◈</span><span class="sb-item__txt">引用图谱</span>
+      </a>
+      
+      <a class="sb-item" href="insight20/index.html"><span class="sb-item__ico">◇</span><span class="sb-item__txt">领域洞察</span></a>
+      <a class="sb-item" id="openWriting" href="studio21/index.html"
+         title="写作助手：框架生成、架构图、数据可视化、中译英（1.6）">
+        <span class="sb-item__ico">✎</span><span class="sb-item__txt">写作助手</span>
+      </a>
+    </div>
+
+    <!-- 全库问答 / 多篇对比：两者都是「换一个范围去问」的独立整页，不再是侧栏里
+         竖排 1/2/3/4 的装填列表（2026-11-16 用户要求：点一下直接进专属页面对话）。
+         全库问答的按钮在「开启新对话」下面；这里只放多篇对比。 -->
+    <div class="sb-group sb-group--nav">
+      
+    </div>
+
+    <div class="sb-history" id="sbHistory"></div>
+
+    <div class="sb-foot">
+      <a class="sb-item" id="openSettings" href="settings.html"
+         title="设置中心：模型、检索参数、定时刷新、知识库">
+        <span class="sb-item__ico">⚙︎</span><span class="sb-item__txt">设置</span>
+      </a>
+    </div>
+
+    <!-- 拖拽调宽：贴在右内边的透明抓手，拖动改 --sidebar-w，松手存 localStorage -->
+    <div class="sb-resizer" id="sbResizer" title="拖动调整侧栏宽度（双击恢复默认）" role="separator"
+         aria-orientation="vertical" aria-label="拖动调整侧栏宽度"></div>
+  </aside>
+
+  <!-- 抽屉遮罩：只在 900px 以下的窄屏生效，点它关闭侧栏抽屉 -->
+  <div class="sb-mask" id="sbMask" aria-hidden="true"></div>
+
+  <div class="app__main">
+    <nav class="research-top" aria-label="研究入口">
+      <a href="index.html" aria-current="page">论文问答</a>
+      
+    </nav>
+    <!-- 窄屏才显示：用来把侧栏抽屉拉出来。桌面端由 CSS 隐藏，标题栏衔接处常驻。 -->
+    <button class="mnav-btn" id="mnavBtn" aria-label="打开导航菜单" title="导航菜单">
+      <span aria-hidden="true">☰</span>
+    </button>
+
+    <div class="main__scroll" id="chatScroll">
+      <div class="main__inner" id="chat"></div>
+    </div>
+
+    <!-- 输入坞：空状态时居中显示招呼语 + 大输入框，发第一句后立刻切成对话流 -->
+    <div class="dock">
+      <div class="dock__inner">
+        <div class="greeting" id="greeting">
+          <img class="greeting__mark" src="logo.svg" alt="" width="54" height="54">
+          <h1 class="greeting__title">今天想读哪篇论文？</h1>
+          <p class="greeting__sub">从论文里找答案，点击引用回到 PDF 原页。</p>
+        </div>
+
+        <div class="dock__box">
+          <textarea class="dock__ta" id="q" rows="1"
+                    placeholder="向衡简提问，或添加论文…"
+                    aria-label="输入你的问题"></textarea>
+          <div class="dock__tools">
+            <label style="font-size:12px;display:flex;align-items:center;gap:4px">模型
+              <select id="modelProfile" aria-label="选择回答模型" style="max-width:160px;font:inherit;color:inherit;background:transparent;border:1px solid var(--border,#ddd);border-radius:6px;padding:4px">
+                <option value="default">默认云模型</option>
+                <option value="deep" disabled>深度思考 · 检查中</option>
+                <option value="minimax" disabled>MiniMax-M4 · 待配置</option>
+                <option value="local" disabled>本地研读 · 检查中</option>
+              </select>
+            </label>
+            <label id="deepLeadControl" hidden title="两家独立分析，所选模型复核分歧并综合回答。每题最多 4 次云端请求。">
+              综合模型
+              <select id="deepLead" aria-label="选择深度思考综合模型" style="font:inherit;color:inherit;background:transparent;border:1px solid var(--border,#ddd);border-radius:6px;padding:4px">
+                <option value="deepseek">DeepSeek</option>
+                <option value="gemini">Gemini 3.8 Flash</option>
+              </select>
+            </label>
+            <button class="chip-toggle on" id="chipSearch" type="button" aria-pressed="true"
+                    title="智能搜索：开启 = 稠密语义 + BM25 关键词 + 哈希字面 三路召回；关闭 = 只用 BM25 + 哈希">
+              <span class="chip-toggle__ico">◎</span>智能搜索
+            </button>
+            <span class="dock__spacer"></span>
+            <details class="pick" id="pick">
+              <summary id="pickSummary" title="勾 0 篇=全库检索；1 篇=单篇问答；2 篇以上=多篇对比">全部论文</summary>
+              <div class="pick-list">
+                <div data-paper-filter></div>
+                <div class="paper-options" id="pickList"></div>
+              </div>
+            </details>
+            <button class="icon-btn" id="pickFiles" type="button" title="上传 PDF 到论文库">📎</button>
+            <!-- 停止：只在流式期间出现。没有它时上游一卡，用户只能刷新整页、丢掉会话。 -->
+            <button class="icon-btn icon-btn--stop" id="stop" type="button" title="停止生成" aria-label="停止生成" hidden>■</button>
+            <button class="dock__send" id="send" type="button" title="发送" aria-label="发送">↑</button>
+          </div>
+        </div>
+
+        <div class="status" id="modelModeNotice" hidden></div>
+        <div class="status" id="status">检查服务状态…</div>
+      </div>
+    </div>
+
+    <!-- 右侧竖向拖拽条：左右拖动改变对话正文的排版宽度（像 Harness 那样） -->
+    <div class="main__resizer" id="mainResizer" title="拖动调整对话宽度（双击恢复默认）"
+         role="separator" aria-orientation="vertical" aria-label="拖动调整对话宽度"></div>
+  </div>
+
+  <!-- 论文库 / 发现 已改成独立整页（library.html / discover.html），
+       这里原来的两个弹层在 2026-10-30 移除：弹窗里放不下论文列表和推荐流，
+       而且和其余五个整页页面交互不一致。 -->
+
+<script src="sidebar.js?v=20261031mobile"></script>
+<!-- 回答分段折叠 + 证据卡 + 角色时间线：与 compare.html 共用同一份实现，
+     避免两个页面各画一套导致展示走形。必须在下面的页面脚本之前加载。 -->
+<script src="chat-core.js?v=20261214-three"></script>
+
+<script>
+const chatEl = document.getElementById('chat');
+const chatScrollEl = document.getElementById('chatScroll');
+const inputEl = document.getElementById('q');
+const sendEl = document.getElementById('send');
+const stopEl = document.getElementById('stop');
+const statusEl = document.getElementById('status');
+const pickEl = document.getElementById('pick');
+const pickListEl = document.getElementById('pickList');
+const pickSummaryEl = document.getElementById('pickSummary');
+// 开发期截图开关：在地址后加 ?sample=1 会往聊天区塞几条假消息，用来预览气泡/证据卡样式。
+// 只在 URL 带参数时生效，平时恒为 false，不影响真实使用。
+let UI_DEV_SAMPLE = new URLSearchParams(location.search).has('sample');
+
+// ---------- 会话列表（左侧栏「对话历史」） ----------
+// 结构：一个会话 = {id, title, createdAt, updatedAt, messages:[{role, content}]}
+// 只存 localStorage，不落库——换浏览器/换设备看不到历史，是有意为之（不引入用户体系）。
+//
+// 这里有个容易踩的坑：HISTORY_KEY 原来存的是「当前那一轮对话」的扁平数组
+// （{role, content} 直接排队），现在改成会话列表对象。老用户的浏览器里躺着旧格式，
+// 如果直接按新格式解析会拿到 undefined 而让历史整块消失。所以 loadSessions()
+// 会识别旧格式并把它包成一个会话迁移过来，迁移后立刻写回新格式。
+const SESSIONS_KEY = 'campus-agent-sessions-v1';
+const LEGACY_KEY = 'campus-agent-history-v1';   // 旧版扁平历史，只读迁移用
+const HISTORY_MAX_MSGS = 12;     // 单会话保留的最大消息数（6 轮），喂给后端的上下文口径
+const HISTORY_MAX_CHARS = 1000;  // 单条截断，防 token 越滚越大
+const TITLE_MAX_CHARS = 20;      // 侧栏标题取第一个问题的前 N 个字
+const SESSION_KEEP = 60;         // 本地最多留 60 个会话，再老的就丢掉，别把 localStorage 撑爆
+
+function newSession() {
+  return {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    title: '',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    messages: [],
+  };
+}
+
+// 把一个会话里给后端用的历史裁到 HISTORY_MAX_MSGS 条、单条截断
+function trimForApi(messages) {
+  return messages.slice(-HISTORY_MAX_MSGS).map(m => ({
+    role: m.role,
+    content: String(m.content).slice(0, HISTORY_MAX_CHARS),
+  }));
+}
+
+// 旧格式 [{role, content}] → 一个会话。旧数据本身可能超过 12 条，不裁——回看要完整。
+function migrateLegacy() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(LEGACY_KEY) || '[]');
+    if (!Array.isArray(arr) || !arr.length) return null;
+    const msgs = arr
+      .filter(m => m && m.role && m.content)
+      .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content) }));
+    if (!msgs.length) return null;
+    const first = msgs.find(m => m.role === 'user');
+    const s = newSession();
+    s.messages = msgs;
+    s.title = makeTitle(first ? first.content : msgs[0].content);
+    s.createdAt = s.updatedAt = Date.now();
+    return s;
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadSessions() {
+  let list = [];
+  try {
+    const raw = localStorage.getItem(SESSIONS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.sessions)) list = parsed.sessions;
+    }
+  } catch (e) {
+    list = [];
+  }
+  let activeId = null;
+  try {
+    activeId = localStorage.getItem(SESSIONS_KEY + ':active') || null;
+  } catch (e) {
+    activeId = null;
+  }
+
+  const before = list.length;
+  list = list.filter(s => s && s.id && Array.isArray(s.messages));
+  // 空会话一律丢掉：一条消息都没有的会话在侧栏里只能显示成「未命名对话」，
+  // 点进去是空白，纯噪音。历史上有两个来源会写出空壳（旧版「开启新对话」会把
+  // 当前会话清空、流式失败后刷新），所以这里做一次兜底清理。
+  // 注意必须把清理结果**写回 localStorage**：只在内存里过滤，刷新后脏数据还躺着，
+  // 下次打开又冒出来（第一版就是这么漏的）。
+  list = list.filter(s => s.messages.length > 0);
+  list.forEach(s => {
+    s.title = s.title || makeTitle((s.messages.find(m => m.role === 'user') || { content: '' }).content);
+    s.createdAt = Number(s.createdAt) || Date.now();
+    s.updatedAt = Number(s.updatedAt) || s.createdAt;
+  });
+
+  if (!list.length) {
+    const legacy = migrateLegacy();
+    if (legacy) {
+      list = [legacy];
+      activeId = legacy.id;
+    }
+  }
+
+  list.sort((a, b) => b.updatedAt - a.updatedAt);
+  list = list.slice(0, SESSION_KEEP);
+
+  // 脏数据回写：条数发生变化或标题被补全时才写，避免每次加载都无谓改存储
+  const dirty = before !== list.length || list.some(s => !s.title);
+  if (dirty) {
+    try {
+      localStorage.setItem(SESSIONS_KEY, JSON.stringify({ version: 2, sessions: list }));
+      if (!list.some(s => s.id === activeId)) activeId = null;
+      if (activeId) localStorage.setItem(SESSIONS_KEY + ':active', activeId);
+      else localStorage.removeItem(SESSIONS_KEY + ':active');
+    } catch (e) {
+      // 存不下就当没清理，不影响本轮使用
+    }
+  }
+  if (activeId && !list.some(s => s.id === activeId)) activeId = null;
+  return { sessions: list, activeId };
+}
+
+function makeTitle(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!t) return '未命名对话';
+  return t.length > TITLE_MAX_CHARS ? t.slice(0, TITLE_MAX_CHARS) + '…' : t;
+}
+
+const store = loadSessions();
+let sessions = store.sessions;
+let activeId = store.activeId && sessions.some(s => s.id === store.activeId) ? store.activeId : null;
+
+function activeSession() {
+  return sessions.find(s => s.id === activeId) || null;
+}
+
+function saveSessions() {
+  sessions.sort((a, b) => Number(!!b.pinned)-Number(!!a.pinned)||b.updatedAt - a.updatedAt);
+  sessions = sessions.slice(0, SESSION_KEEP);
+  try {
+    localStorage.setItem(SESSIONS_KEY, JSON.stringify({ version: 2, sessions }));
+    if (activeId) localStorage.setItem(SESSIONS_KEY + ':active', activeId);
+    else localStorage.removeItem(SESSIONS_KEY + ':active');
+    // 迁移成功就把旧格式清掉，避免下次又迁一遍、出现两条一模一样的记录
+    localStorage.removeItem(LEGACY_KEY);
+  } catch (e) {
+    // 存不下（隐私模式 / 配额满）就算了，不打断提问
+  }
+}
+
+// ---------- 会话切换 ----------
+// 保留前三张卡片的短引文，其他候选和协作时间线仅本轮展示。
+function renderConversation(showFallback) {
+  chatEl.innerHTML = '';
+  const s = activeSession();
+  const modelPicker = document.getElementById('modelProfile');
+  if (s && modelPicker) modelPicker.value = s.modelProfile || 'default';
+  window.restoreDeepLead?.(s);
+  const msgs = s ? s.messages : [];
+  document.body.classList.toggle('has-conv', msgs.length > 0);
+
+  if (!msgs.length) {
+    if (showFallback) addMsg('新对话开始。试着问我：这篇论文训练用了多少块 GPU？', 'bot');
+    document.body.classList.toggle('has-conv', showFallback);
+    return;
+  }
+  msgs.forEach(m => {
+    const el = addMsg('', m.role === 'user' ? 'user' : 'bot');
+    if (m.role === 'user') el.textContent = m.content;
+    // 历史里的助手回答也走同一张回答卡片：外露结论+下一步，其余折叠。
+    // 以前直接 addMsg(content,'bot') 会把【依据】整段摊在外面（2026-11-16 用户反馈）。
+    else {
+      if(m.matrix){const stream=ChatCore.streamAnswer(el,{comparison:true});stream.push(m.content);stream.finish();stream.stop()}
+      else ChatCore.renderAnswer(el, m.content);
+      if (Array.isArray(m.core) && (m.core.length || m.candidates?.length)) {
+        const cited = m.core.map(p => ({ source: p.source, page: p.page, text: p.quote }));
+        ChatCore.renderEvidence(el, cited.concat(m.candidates || []), {
+          roles: [{ role: 'claim_verifier', detail: { proofs: m.core } }]
+        });
+      }
+    }
+  });
+}
+
+function startNewChat() {
+  // 「开启新对话」= 严丝合缝地回到初始空状态，不碰任何已有会话。
+  //
+  // 这里曾经写成「把当前会话的 messages 清空」，结果是：用户已经问过的那个会话被
+  // 原地清成空壳，标题也跟着清掉，刷新后侧栏冒出一条「未命名对话」，点开什么都没有。
+  // 复现路径：提问 → 回答 → 点「开启新对话」→ 刷新（实测 B1 有 2 条消息，B2 变 0 条）。
+  // 正确做法是只把"当前会话"指针置空，旧会话原样留在列表里。
+  activeId = null;
+  document.body.classList.remove('has-conv');
+  chatEl.innerHTML = '';
+  saveSessions();
+  sbRenderHistory();
+  inputEl.value = '';
+  autoGrow();
+  inputEl.focus();
+}
+
+// 首次进入：URL 带 ?c=<会话id> 就打开那条（侧栏的历史条目都是这么跳回来的），
+// 否则有会话就画出来，没有就保持在「欢迎回来」空状态。
+(function openFromUrl() {
+  const wanted = new URLSearchParams(location.search).get('c');
+  if (!wanted) return;
+  if (sessions.some(s => s.id === wanted)) {
+    activeId = wanted;
+    saveSessions();
+  }
+  // 会话已经被删掉（比如在另一个标签页删的）就静默回到空状态，不弹框打扰
+  history.replaceState(null, '', location.pathname);
+})();
+
+const incoming=new URLSearchParams(location.search);
+const joint=incoming.get('scope')==='multiple'||incoming.has('papers')||incoming.has('sources');
+const requestedFiles=joint?(incoming.get('papers')||incoming.get('sources')||'').split(',').filter(Boolean):null;
+if(joint||HJ.context||incoming.has('draft'))activeId=null;
+renderConversation(UI_DEV_SAMPLE);
+sbRenderHistory();
+
+// ?sample=1：塞几条假消息预览样式（仅开发期用，URL 不带参数时这段完全不执行）
+if (UI_DEV_SAMPLE) {
+  document.body.classList.add('has-conv');
+  addMsg('Attention Is All You Need 的第 6 作者是谁？', 'user');
+  const demoBot = addMsg('', 'bot');
+  ChatCore.renderAnswer(demoBot, '第 6 作者是 **Noam Shazeer**，论文首页作者列表的第 7 位' +
+    '（第 1 位 Ashish Vaswani 记为第 1 作者，按作者序号排下来第 6 位是 Noam Shazeer）。\n\n' +
+    '下表是原论文前 8 位作者的信息，方便核对：\n\n' +
+    '| 序号 | 姓名 | 单位 |\n|---|---|---|\n' +
+    '| 1 | Ashish Vaswani | Google Brain |\n| 2 | Noam Shazeer | Google Brain |\n| 3 | Niki Parmar | Google Research |');
+  ChatCore.renderEvidence(demoBot, [
+    { rank: 1, page: 1, score: 0.9123, score_type: 'rerank', channels: ['dense', 'bm25'],
+      source: '1706.03762v7.pdf', text: 'Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin. Google Brain, Google Research, University of Toronto.' },
+  ]);
+}
+
+// 论文多选：勾 0 篇 = 全库检索；勾 1 篇 = 单篇问答；勾 2 篇及以上 = 多篇对比
+// 选择存 localStorage：刷新/换页后不清空，避免"勾了但没发出去"
+const homeDraft = new URLSearchParams(location.search).has('draft') ? JSON.parse(sessionStorage.getItem('hj3.draft')||'null') : null;
+if(homeDraft){
+ sessionStorage.removeItem('hj3.draft');
+ document.getElementById('q').value=homeDraft.q;
+ document.getElementById('modelProfile').value=homeDraft.model;document.getElementById('deepLead').value=homeDraft.lead||'deepseek';
+}
+const PICK_KEY = 'campus-agent-picks-v1';
+function savedPicks() {
+  try { return JSON.parse(localStorage.getItem(PICK_KEY) || '[]'); } catch { return []; }
+}
+function persistPicks() {
+  const picked = selectedPapers();
+  try { localStorage.setItem(PICK_KEY, JSON.stringify(picked)); } catch { /* 隐私模式忽略 */ }
+}
+
+function selectedPapers() {
+  return Array.from(pickListEl.querySelectorAll('input[type="checkbox"]:checked')).map(i => i.value);
+}
+
+let pickPaperTitles = new Map();
+function refreshPickSummary() {
+  const picked = selectedPapers();
+  const full = picked.length >= ChatCore.MAX_COMPARE_PAPERS;
+  pickListEl.querySelectorAll('input[type="checkbox"]').forEach(box => { box.disabled = full && !box.checked; });
+  persistPicks();
+  window.hjMaterialsChanged?.();
+  if (picked.length === 0) pickSummaryEl.textContent = '全部论文';
+  else if (picked.length === 1) pickSummaryEl.textContent = '单篇：' + (pickPaperTitles.get(picked[0]) || picked[0]);
+  else pickSummaryEl.textContent = `已选 ${picked.length}/${ChatCore.MAX_COMPARE_PAPERS} 篇`;
+}
+
+function loadPaperFiles(first=false) {
+  // 每次上传/删除后重新拉一遍：勾选列表和论文库面板必须跟磁盘一致
+  return (first?HJ.once('/papers/files?meta=true'):fetch('/papers/files?meta=true').then(r=>r.json()))
+    .then(d => {
+      const entries = (d.files || []).map(item => {
+        if (typeof item === 'string') return {filename: item, title: item};
+        const title = item.title && item.title !== item.filename.replace(/\.pdf$/i, '') ? item.title : item.filename;
+        return {...item, title};
+      });
+      const files = entries.map(item => item.filename);
+      pickPaperTitles = new Map(entries.map(item => [item.filename, item.title || item.filename]));
+      const keep = new Set((requestedFiles || homeDraft?.files || (activeSession()?activeSession().files||[]:savedPicks())).filter(filename => files.includes(filename)).slice(0, ChatCore.MAX_COMPARE_PAPERS));
+      pickListEl.innerHTML = '';
+      files.forEach(f => {
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = f;
+        box.setAttribute('aria-label', (pickPaperTitles.get(f) || f) + ' ' + f);
+        box.checked = keep.has(f);
+        box.addEventListener('change', refreshPickSummary);
+        const name = document.createElement('span');
+        name.className = 'paper-option__text';
+        const title = document.createElement('span');
+        title.className = 'paper-option__title';
+        title.textContent = pickPaperTitles.get(f) || f;
+        name.appendChild(title);
+        if (title.textContent !== f) {
+          const filename = document.createElement('small');
+          filename.textContent = f;
+          name.appendChild(filename);
+        }
+        label.title = (pickPaperTitles.get(f) || f) + '\n' + f;
+        label.appendChild(box);
+        label.appendChild(name);
+        pickListEl.appendChild(label);
+      });
+      refreshPickSummary();
+    })
+    .catch(() => {});
+}
+
+// ---------- 全库问答：把「勾 0 篇=全库」这个隐式规则变成一个看得见的入口 ----------
+// 2026-11-16 用户要求「正常开启新会话加一个全库的选项」。这里不改检索逻辑：
+// 全库本来就是「一篇都不勾」，按钮只是替用户清空勾选、新开一个会话，并把范围写在提示条上。
+function startAllScopeChat() {
+  const boxes = pickListEl.querySelectorAll('input[type="checkbox"]');
+  boxes.forEach(b => { b.checked = false; });
+  refreshPickSummary();
+  startNewChat();
+  statusEl.textContent = '全库问答：本次会话不限定论文，在整个论文库里检索';
+  statusEl.className = 'status ok';
+  inputEl.focus();
+}
+
+const openAllScopeEl = document.getElementById('openAllScope');
+if (openAllScopeEl) openAllScopeEl.addEventListener('click', startAllScopeChat);
+
+// ---------- 往对话流里加一条气泡 ----------
+// 2026-11-16 回归：抽 chat-core.js 时把这段一并删掉了，却没搬过去，留下 send() 里
+// 对未定义函数的调用。点是同步抛 ReferenceError，用户看到的就是「点发送毫无反应」。
+// 教训：抽公共代码要按「函数名在这份文件里还有没有定义」逐一核，不能只看 diff 里
+// 那一片是不是都搬走了。历史渲染、错误提示、协作轨迹都依赖它，别再顺手删。
+function addMsg(text, cls) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.textContent = text;
+  chatEl.appendChild(div);
+  chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
+  return div;
+}
+
+// ---------- 健康检查：确认后端活着 ----------
+// ?scope=all：从别的页面点「全库问答」跳回来时，等 /papers/files 拉完再清空勾选——
+// 勾选列表是异步填的，立刻清会清到空 DOM，存下来的勾选还在。
+window.hjPapersReady=Promise.resolve(loadPaperFiles(true)).then(() => {
+  if (new URLSearchParams(location.search).get('scope') === 'all') startAllScopeChat();
+});
+// 安全整改后 /health 对匿名访客只返回 {status, version}，模型名与当日预算只在
+// 管理员登录后才给（那属于运维细节，不该暴露给公开演示的评委）。所以这里不能
+// 无条件拼 `模型 ${d.model}`，否则页脚会显示「模型 undefined」。
+fetch('/health')
+  .then(r => r.json())
+  .then(d => {
+    const model = d.model ? ` · 模型 ${d.model}` : '';
+    statusEl.textContent = `服务正常${model} · v${d.version}`;
+    statusEl.className = 'status ok';
+  })
+  .catch(() => {
+    statusEl.textContent = '无法连接后端服务';
+    statusEl.className = 'status bad';
+  });
+
+
+
+// ---------- 核心：消费 SSE 流 ----------
+
+// 空转多久算"卡住"。
+// 用**空闲**超时而不是总时长上限：一次正常问答可能要十几秒到一分钟，
+// 长回答的合法总时长没有上界；但后端有 15 秒一次的心跳（SSE 注释行），
+// 只要链路活着，两次数据间隔不会超过 15 秒。留到 45 秒，既不会误杀慢回答，
+// 又能在上游彻底没动静时把界面交还给人。
+const SSE_IDLE_TIMEOUT_MS = 45000;
+// 正在进行的流。一次性只有一个，所以用模块级单例即可（stopStream 要用）。
+let activeStream = null;
+
+function beginStreamUI() {
+  document.getElementById('modelProfile').disabled = true;
+  document.getElementById('deepLead').disabled = true;
+  sendEl.disabled = true;
+  stopEl.hidden = false;
+  inputEl.disabled = false;
+}
+
+function endStreamUI() {
+  document.getElementById('modelProfile').disabled = false;
+  document.getElementById('deepLead').disabled = false;
+  sendEl.disabled = false;
+  stopEl.hidden = true;
+  inputEl.focus();
+}
+
+// 用户的"停止"按钮：abort 掉 fetch，下面的 reader.read() 会立刻抛 AbortError，
+// 由 catch 分支收口（已经把出来的半段内容按同样结构收尾）。
+function stopStream() {
+  if (!activeStream) return;
+  activeStream.stopReason = 'user';
+  activeStream.ctl.abort();
+}
+
+async function send() {
+  if(window.StudyCloud)return window.StudyCloud.send();
+  statusEl.textContent='单篇研读正在加载，请稍后发送';return;
+}
+async function legacySend() {
+  const question = inputEl.value.trim();
+  if (!question) return;
+  const scopeMode=document.getElementById('chatScope')?.value;
+  const chosen=selectedPapers();
+  const matrix=chosen.length>1 && (document.getElementById('matrixMode')?.checked);
+  if(window.hjMissing){statusEl.textContent='历史材料不完整，请重新选择论文或明确切换到全库';window.hjPick?.();return}
+  if(document.querySelector('#modelProfile option:checked')?.disabled){statusEl.textContent='该模型未就绪，问题已保留，请切换模型';return}
+  if((scopeMode==='single'&&chosen.length!==1)||(scopeMode==='multiple'&&(chosen.length<2||chosen.length>8))){
+    window.hjPick?.();statusEl.textContent=scopeMode==='single'?'请选择一篇论文':'请选择 2 至 8 篇论文';return;
+  }
+
+  // 上一条还在流：忽略这次发送，避免两条流往同一个会话里交错写
+  if (activeStream) return;
+
+  inputEl.value = '';
+  autoGrow();
+  beginStreamUI();
+
+  // 第一句提问就把空状态切成对话流，并开一个会话；后续提问往同一会话里追加
+  if (UI_DEV_SAMPLE) { UI_DEV_SAMPLE = false; chatEl.innerHTML = ''; }
+  document.body.classList.add('has-conv');
+  let s = activeSession();
+  if (!s) {
+    s = newSession();
+    s.title = makeTitle(question);
+    sessions.push(s);
+    activeId = s.id;
+  }
+  s.files=chosen.slice();s.scope=scopeMode;s.project=document.getElementById('studyProject')?.value||'';
+  if (!s.title) s.title = makeTitle(question);
+
+  addMsg(question, 'user');
+  s.messages.push({ role: 'user', content: question });
+  s.updatedAt = Date.now();
+  saveSessions();
+  sbRenderHistory();
+
+  // 助手气泡自己建：addMsg 对空文本会直接返回 null（它的判空是给渲染历史用的），
+  // 这里要的恰恰是一个先空着、再被流式填进去的容器。
+  const botEl = document.createElement('div');
+  botEl.className = 'msg bot';
+  chatEl.appendChild(botEl);
+  const r12Event=R12.events(botEl,null,[]);
+  chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
+  // 流式渲染器：回答边到边折叠，收尾时收口（收起按钮文案、把未写完的段落补画）
+  const streamAns = ChatCore.streamAnswer(botEl,{comparison:matrix});
+  let traceEl = null;
+  let answer = '';
+  let evidenceItems = [];
+  let roleItems = [];
+  let statusText = '';
+
+  try {
+    // 勾了 1 篇 → 单篇；勾了 2 篇以上 → 多篇对比；一篇没勾 → 全库
+    const picked = selectedPapers();
+    // 发给后端的历史不含刚追加的这一句（后端会自己拼 message），取到上一轮为止
+    const payload = { message: question, history: trimForApi(s.messages.slice(0, -1)) };
+    if (picked.length === 1) payload.source = picked[0];
+    if (picked.length >= 2) payload.sources = picked;
+    if(matrix){payload.use_matrix=true;payload.message+='\n先给【结论】，再在【依据】输出 Markdown 对比表，每列一篇论文，每行一个维度。每格注明原文文件及页码，缺证据时明确标注。实验条件不同时不得直接排名。'}
+    // 智能搜索关掉 → 只跑 BM25 + 哈希，省掉稠密那一路的 embedding 计算
+    if (!searchOn()) payload.use_dense = false;
+
+    const ctl = new AbortController();
+    // stopReason 会被各个 catch 分支读：user=用户点了停止，idle=长时间没数据，
+    // abort=外部打断，其余留给网络/模型错误。
+    activeStream = { ctl, stopReason: '' };
+    let idleTimer = null;
+    const armIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        if (!activeStream) return;
+        activeStream.stopReason = 'idle';
+        ctl.abort();
+      }, SSE_IDLE_TIMEOUT_MS);
+    };
+    armIdle();
+
+    const profile = document.getElementById('modelProfile').value;
+    if (!profile || document.getElementById('modelProfile').selectedOptions[0]?.disabled) throw new Error('当前模型未就绪，请选择可用模型');
+    if (profile === 'local' && picked.length !== 1) throw new Error('本地研读请只选择一篇论文');
+    s.modelProfile = profile;
+    if (profile === 'deep') {
+      s.deepLead = document.getElementById('deepLead').value;
+      payload.lead = s.deepLead;
+    }
+    saveSessions();
+    if (profile !== 'default') payload.profile = profile;
+    const resp = await fetch(profile === 'default' ? '/chat/stream' : '/model-chat/stream', {
+      method: 'POST',
+      headers: await R12.headers(),
+      body: JSON.stringify(payload),
+      signal: ctl.signal,
+    });
+
+    if (!resp.ok) throw new Error('HTTP ' + resp.status + ' ' + (await resp.text()).slice(0, 200));
+
+    // 逐块读取响应体 —— 这就是"流式"在前端的样子
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    // 收到过 done 事件 = 后端认为这轮已经结束。用它和"流被掐断"区分开。
+    let finished = false;
+
+    try {
+      while (true) {
+        armIdle();  // 每次等待前重置空闲计时：有数据来就说明链路活着
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        // SSE 用空行分隔每条事件
+        const parts = buffer.split('\n\n');
+        buffer = parts.pop();
+
+        for (const part of parts) {
+          const line = part.trim();
+          // 心跳是 `: ping`，第 735 行那条 startsWith('data:') 会跳过它，
+          // 但计时器在上面已经因为"读到数据"被重置过了——这正是心跳的意义。
+          if (!line.startsWith('data:')) continue;
+
+          let ev;
+          try { ev = JSON.parse(line.slice(5).trim()); } catch { continue; }
+          r12Event(ev);
+
+          if (ev.type === 'evidence') {
+            evidenceItems = ev.items || [];
+          } else if (ev.type === 'roles') {
+            roleItems = ev.items || [];
+          } else if (ev.type === 'status') {
+            statusText = ev.text || '';
+            if (!answer && statusText && streamAns?.card?.leadBody) {
+              streamAns.card.leadBody.textContent = statusText;
+              if (streamAns.card.tail) streamAns.card.tail.hidden = true;
+            }
+          } else if (ev.type === 'answer_delta') {
+            answer += ev.text;
+            // 边收边折叠：模型刚吐出【结论】就显示在顶部，依据/局限继续写进下面的折叠区，
+            // 结构一次建好就不再重建，所以文字不会在用户眼皮底下跳位置。
+            streamAns.push(answer);
+          } else if (ev.type === 'tool_call') {
+            traceEl = traceEl || addMsg('', 'trace');
+            traceEl.textContent += `🔧 调用 ${ev.tool}(${ev.arguments})\n`;
+          } else if (ev.type === 'tool_result') {
+            traceEl = traceEl || addMsg('', 'trace');
+            traceEl.textContent += `   ↳ ${ev.result}\n`;
+          } else if (ev.type === 'done') {
+            finished = true;
+          } else if (ev.type === 'error') {
+            addMsg('服务出错：' + ev.message, 'err');
+          }
+          chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
+        }
+      }
+    } finally {
+      clearTimeout(idleTimer);
+      ctl.abort();  // 无论如何都释放这条连接（正常结束/中止/异常都走这里）
+    }
+
+    if (!answer) botEl.textContent = '（没有返回内容）';
+    else streamAns.finish();
+    streamAns.stop();
+    // 先画协作时间线，再画证据卡片：时间线讲"怎么找到这些证据"，放在证据上方更顺。
+    // 2026-11-16 用户要求「多智能体协作也放到展开隐藏中」：并进回答卡片的折叠区，
+    // 与依据/局限一起展开，不再单独占一块外露区域。
+    streamAns.foldRoles(roleItems, statusText);
+    // 证据为 0 且正文提到【论文库清单】→ 这是清单类问题，不画证据区
+    // （否则会显示「证据不足」，而答案其实来自全库清单，自相矛盾）。
+    ChatCore.renderEvidence(botEl, evidenceItems, {
+      answer: finished ? answer : "", roles: finished ? roleItems : [],
+      catalog: !evidenceItems.length && /论文库清单/.test(answer || '')
+    });
+
+    // 没收到 done 就断了：内容可能不全，但已经出来的部分照样存，
+    // 只在气泡上多写一句提醒，免得用户以为这是完整回答。
+    if (!finished && answer) {
+      const tail = document.createElement('div');
+      tail.className = 'msg__note';
+      tail.textContent = '连接提前结束，以上内容可能不完整。';
+      botEl.appendChild(tail);
+    }
+
+    // 拿到回答才记入历史：失败/空回答不污染下一轮
+    if (answer) {
+      s.messages.push({ role: 'assistant', matrix, content: answer,
+        core: finished ? ChatCore.coreSnapshot(evidenceItems, answer, roleItems) : [],
+        candidates: finished ? ChatCore.evidenceGroups(evidenceItems, answer, roleItems).preview.map(
+          it => ({source: it.source, page: it.page, text: String(it.text || '').slice(0, 400)})) : [] });
+      s.updatedAt = Date.now();
+      saveSessions();
+      sbRenderHistory();
+    }
+  } catch (e) {
+    // 三种"预期内"的中止各给一句话，其余照旧报错原文。
+    // 关键点：无论哪种，下面都要把已经收到的半段按同样结构收口，
+    // 不能让气泡停在"正在生成…"，也不能留下一个永远转圈的界面。
+    const reason = activeStream ? activeStream.stopReason : '';
+    if (e.name === 'AbortError' && reason === 'user') {
+      if (answer) {
+        streamAns.finish();
+        streamAns.stop();
+        streamAns.foldRoles(roleItems, statusText);
+        ChatCore.renderEvidence(botEl, evidenceItems, { catalog: false });
+        const note = document.createElement('div');
+        note.className = 'msg__note';
+        note.textContent = '已停止生成。';
+        botEl.appendChild(note);
+        // 停止前已经收到的内容照常记进历史——它确实是模型吐出来的文字
+        s.messages.push({ role: 'assistant', matrix, content: answer });
+        s.updatedAt = Date.now();
+        saveSessions();
+        sbRenderHistory();
+      } else {
+        botEl.textContent = '已停止生成。';
+      }
+    } else if (e.name === 'AbortError' && reason === 'idle') {
+      if (answer) {
+        streamAns.finish();
+        streamAns.stop();
+        streamAns.foldRoles(roleItems, statusText);
+        ChatCore.renderEvidence(botEl, evidenceItems, { catalog: false });
+        const note = document.createElement('div');
+        note.className = 'msg__note';
+        note.textContent = `已经有 ${Math.round(SSE_IDLE_TIMEOUT_MS / 1000)} 秒没有收到任何数据，已自动中止。上面是中断前的内容。`;
+        botEl.appendChild(note);
+        s.messages.push({ role: 'assistant', matrix, content: answer });
+        s.updatedAt = Date.now();
+        saveSessions();
+        sbRenderHistory();
+      } else {
+        botEl.textContent = `等待超时：${Math.round(SSE_IDLE_TIMEOUT_MS / 1000)} 秒没有收到任何数据，请重试。`;
+      }
+    } else {
+      addMsg('请求失败：' + (e.message || e.name || '未知错误'), 'err');
+      // 出错时把已经收到的部分按同样结构收口，别留下一坨半渲染的原始文本
+      if (answer) streamAns.finish();
+      streamAns.stop();
+    }
+  } finally {
+    activeStream = null;window.hjHistoryChanged?.();
+    endStreamUI();
+  }
+}
+
+// 输入框随内容长高，最多 40vh（超过就自己滚），避免长问题被截成一行看不清
+function autoGrow() {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, Math.round(window.innerHeight * 0.4)) + 'px';
+}
+
+// Shift+Enter 换行，Enter 直接发（和 DeepSeek 一致）；输入法组合中的回车不算发送
+inputEl.addEventListener('input', autoGrow);
+inputEl.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.shiftKey || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  send();
+});
+sendEl.addEventListener('click', send);
+stopEl.addEventListener('click', stopStream);
+autoGrow();
+
+// 侧栏（折叠 / 拖宽 / 历史）由共用的 sidebar.js 负责，在那个 script 标签里
+document.getElementById('newChat').addEventListener('click', startNewChat);
+// 对话页改动了会话列表，从别的页 bfcache 回来时把侧栏历史重画一遍
+window.addEventListener('pageshow', () => sbRenderHistory());
+
+// ---------- 智能搜索开关（真开关，不是装饰） ----------
+// 开 = 稠密语义 + BM25 关键词 + 哈希字面 三路召回；关 = 只跑 BM25 + 哈希两路。
+// 关掉稠密那一路之后，就不需要再加载 embedding 模型，本地也能省一大截耗时。
+// 状态存在 localStorage，刷新后保持；每次提问把它作为 use_dense 传给后端。
+const SEARCH_KEY = 'campus-agent-smart-search-v1';
+
+function searchOn() {
+  try { return localStorage.getItem(SEARCH_KEY) !== '0'; } catch (e) { return true; }
+}
+
+function applySearchChip() {
+  const on = searchOn();
+  const chip = document.getElementById('chipSearch');
+  if (!chip) return;
+  chip.classList.toggle('on', on);
+  chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+  chip.title = on
+    ? '智能搜索：开启中（稠密 + BM25 + 哈希三路召回）。点击关闭，改为只用 BM25 + 哈希'
+    : '智能搜索：已关闭（只用 BM25 + 哈希两路）。点击开启稠密语义召回';
+}
+
+document.getElementById('chipSearch').addEventListener('click', () => {
+  const next = !searchOn();
+  try { localStorage.setItem(SEARCH_KEY, next ? '1' : '0'); } catch (e) { /* 隐私模式忽略 */ }
+  applySearchChip();
+});
+applySearchChip();
+
+// ---------- 对话正文宽度拖动（右侧竖条） ----------
+// 和侧栏宽度是一对：侧栏抓手改 --sidebar-w，这里改 --chat-w，两者都写 :root 并持久化。
+// 夹在 520~1400px 之间；再把上限收在主区实际可用宽度内，防止拖出横向滚动条。
+const CHAT_W_KEY = 'campus-agent-chat-w-v1';
+const CHAT_W_MIN = 520;
+const CHAT_W_MAX = 1400;
+const CHAT_W_DEFAULT = 820;
+const mainResizerEl = document.getElementById('mainResizer');
+
+function clampChatWidth(w) {
+  const mainEl = document.querySelector('.app__main');
+  const room = mainEl ? mainEl.getBoundingClientRect().width - 48 : CHAT_W_MAX;
+  const hi = Math.max(CHAT_W_MIN, Math.min(CHAT_W_MAX, room));
+  return Math.round(Math.min(Math.max(w, CHAT_W_MIN), hi));
+}
+
+function currentChatWidth() {
+  const inner = document.getElementById('chat');
+  return inner ? Math.round(inner.getBoundingClientRect().width) : CHAT_W_DEFAULT;
+}
+
+function applyChatWidth(w) {
+  document.documentElement.style.setProperty('--chat-w', w + 'px');
+}
+
+function persistChatWidth(w) {
+  try { localStorage.setItem(CHAT_W_KEY, String(w)); } catch (e) { /* 隐私模式忽略 */ }
+}
+
+if (mainResizerEl) {
+  mainResizerEl.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = currentChatWidth();
+    mainResizerEl.classList.add('dragging');
+    document.body.classList.add('is-resizing');
+    mainResizerEl.setPointerCapture(e.pointerId);
+
+    // 抓手在主区右边：往左拖（clientX 变小）正文变窄，往右拖变宽
+    const onMove = ev => applyChatWidth(clampChatWidth(startW + (ev.clientX - startX) * 2));
+    const onUp = () => {
+      mainResizerEl.classList.remove('dragging');
+      document.body.classList.remove('is-resizing');
+      mainResizerEl.removeEventListener('pointermove', onMove);
+      mainResizerEl.removeEventListener('pointerup', onUp);
+      mainResizerEl.removeEventListener('pointercancel', onUp);
+      persistChatWidth(currentChatWidth());
+    };
+    mainResizerEl.addEventListener('pointermove', onMove);
+    mainResizerEl.addEventListener('pointerup', onUp);
+    mainResizerEl.addEventListener('pointercancel', onUp);
+  });
+
+  mainResizerEl.addEventListener('dblclick', () => {
+    applyChatWidth(CHAT_W_DEFAULT);
+    persistChatWidth(CHAT_W_DEFAULT);
+  });
+}
+
+inputEl.focus();
+
+window.addEventListener('campus:model-profile-change', () => {
+  const draft = inputEl.value;
+  startNewChat();
+  inputEl.value = draft;
+  autoGrow();
+  document.getElementById('status').textContent = '已切换模型并开始独立对话，可输入同题对照。';
+});
+
+</script>
+
+<script defer src="paper-filter.js"></script>
+
+<script defer src="navigation.js"></script><script type="module" src="models.js"></script><script defer src="theme.js"></script><script defer src="study-ready.js?v=20261225f1"></script><link rel="stylesheet" href="study-cloud.css?v=card97"><link rel="stylesheet" href="study-multi.css"><script src="study-multi.js?v=multi98"></script><script src="provincial-core.js?v=card97"></script><script src="study-cloud.js?v=prov96"></script></body>
+</html>

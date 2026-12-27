@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>领域洞察 · 衡简</title>
+    <script src="../shared.js"></script>
+    <link rel="stylesheet" href="../navigation.css" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../shared.css" />
+    <link rel="stylesheet" href="insight-workbench.css" />
+    <script defer src="../navigation.js"></script>
+    <script defer src="../theme.js"></script>
+    <script defer src="research-validation.js"></script>
+    <script defer src="../library-picker.js?v=102"></script><script defer src="insight-workbench.js?v=102"></script>
+  </head>
+  <body class="hj-theme">
+    <main class="iw" id="insightWorkbench">
+      <header class="iw-heading">
+        <div>
+          <p class="iw-eyebrow">衡简 · 研究工作台</p>
+          <h1>领域洞察</h1>
+          <p>明确研究目标，从原文证据形成阅读路线与综述。</p>
+        </div>
+        <a href="../reading.html">阅读中心 ↗</a>
+      </header>
+      <div id="iwDemo" class="iw-banner" hidden></div>
+      <div class="iw-layout">
+        <section class="iw-task" aria-labelledby="taskHeading">
+          <div class="iw-section-head">
+            <h2 id="taskHeading">这次想弄清什么</h2>
+            <button id="iwDemoLoad" type="button">查看人工示范</button>
+          </div>
+          <form id="iwTaskForm">
+            <label
+              >研究目标<textarea
+                id="iwGoal"
+                rows="2"
+                placeholder="例如，理解某类方法如何解决问题，找出实验条件与适用边界。"
+                maxlength="4000"
+              ></textarea>
+            </label>
+            <details class="iw-extra">
+              <summary>补充条件与任务名称</summary>
+              <div class="iw-conditions">
+                <label
+                  >用途<input
+                    id="iwPurpose"
+                    placeholder="课程汇报、入门调研…"
+                    maxlength="200"
+                /></label>
+                <label
+                  >已有基础<input
+                    id="iwBasis"
+                    placeholder="掌握的概念与方法"
+                    maxlength="200"
+                /></label>
+                <label
+                  >完成期限<input
+                    id="iwDeadline"
+                    placeholder="例如，一周"
+                    maxlength="100"
+                /></label>
+                <label
+                  >可用算力<input
+                    id="iwCompute"
+                    placeholder="例如，笔记本，无 GPU"
+                    maxlength="200"
+                /></label>
+                <label
+                  >数据条件<input
+                    id="iwData"
+                    placeholder="例如，仅公开数据"
+                    maxlength="200"
+                /></label>
+                <label
+                  >任务名称<input
+                    id="iwProject"
+                    value="research-task"
+                    maxlength="100"
+                /></label>
+              </div>
+            </details>
+            <div class="iw-material-head">
+              <strong>研究材料 <span id="iwSelected">0 / 20</span></strong>
+              <div>
+                <a href="../reading.html#upload">上传 PDF ↗</a>
+                <button type="button" class="hjSelectMany" id="iwPickMany">从文献库多选</button><button id="iwReloadDocuments" type="button">刷新材料</button>
+              </div>
+            </div>
+            <p class="iw-help">
+              可直接选择论文库已有论文，或自己上传的 PDF；报告会逐篇说明采用情况。
+            </p>
+            <div id="iwPickedNames" style="font-size:13px;max-height:90px;overflow:auto;margin-bottom:8px"></div><input
+              id="iwDocumentSearch"
+              type="search"
+              placeholder="搜索材料"
+              aria-label="搜索研究材料"
+            />
+            <div id="iwDocuments" class="iw-documents">正在加载材料…</div>
+            <label class="iw-check"
+              ><input
+                id="iwForce"
+                type="checkbox"
+              />遇到材料适配警告时，仍按当前选择分析</label
+            >
+            <div class="iw-actions">
+              <button id="iwAnalyze" class="iw-primary" type="submit">
+                生成研究路线</button
+              ><button id="iwStop" type="button" hidden>停止等待</button
+              ><button id="iwHistoryLoad" type="button">历史结果</button
+              ><span id="iwDraftState"></span>
+            </div>
+          </form>
+          <p id="iwStatus" class="iw-status" role="status" aria-live="polite">
+            请选择材料并填写研究目标。
+          </p>
+          <p class="iw-help">
+            分析与局部重生使用云模型。停止等待可能仍产生服务端费用，完成结果可从历史恢复。
+          </p>
+        </section>
+        <div class="iw-output">
+          <section
+            id="iwFitness"
+            class="iw-fitness"
+            hidden
+            aria-label="材料适配提示"
+          ></section>
+          <section
+            id="iwHistory"
+            class="iw-card"
+            hidden
+            aria-label="历史结果"
+          ></section>
+          <section class="iw-results" id="iwResults" aria-label="研究结果">
+            <div class="iw-section-head">
+              <div>
+                <p class="iw-eyebrow" id="iwReportSource">研究结果</p>
+                <h2 id="iwResultTitle">从材料开始</h2>
+              </div>
+              <button id="iwExport" type="button" disabled>
+                导出 Markdown
+              </button>
+            </div>
+            <section
+              id="iwPending"
+              class="iw-pending"
+              hidden
+              aria-label="仍待核实"
+            ></section>
+            <div class="iw-tabs" role="tablist" aria-label="研究结果视图">
+              <button
+                type="button"
+                role="tab"
+                id="iwTab-overview"
+                data-tab="overview"
+                aria-controls="iwPanel"
+                aria-selected="true"
+              >
+                概览
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="iwTab-reading"
+                data-tab="reading"
+                aria-controls="iwPanel"
+                aria-selected="false"
+                tabindex="-1"
+              >
+                阅读路线
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="iwTab-evolution"
+                data-tab="evolution"
+                aria-controls="iwPanel"
+                aria-selected="false"
+                tabindex="-1"
+              >
+                技术演进
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="iwTab-methods"
+                data-tab="methods"
+                aria-controls="iwPanel"
+                aria-selected="false"
+                tabindex="-1"
+              >
+                方法对比
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="iwTab-review"
+                data-tab="review"
+                aria-controls="iwPanel"
+                aria-selected="false"
+                tabindex="-1"
+              >
+                可编辑综述
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="iwTab-research"
+                data-tab="research"
+                aria-controls="iwPanel"
+                aria-selected="false"
+                tabindex="-1"
+              >
+                研究空白与验证
+              </button>
+            </div>
+            <div
+              id="iwPanel"
+              class="iw-panel"
+              role="tabpanel"
+              aria-labelledby="iwTab-overview"
+            >
+              <p class="iw-empty">
+                生成结果后，这里会给出概览、建议先读的材料和下一步行动。也可以先查看人工示范。
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+      <details class="iw-card" id="iwStatistics">
+        <summary>原有全库统计</summary>
+        <div id="iwStatisticsBody">
+          展开后加载全库引用统计，与当前个人研究任务分别展示。
+        </div>
+      </details>
+      <p class="iw-boundary">研究验证清单依据当前报告证据整理，尚未执行实验；写作 AI 待后续接入。</p>
+    </main>
+  </body>
+</html>

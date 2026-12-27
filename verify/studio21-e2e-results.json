@@ -1,0 +1,73 @@
+{
+  "startedAt": "2026-12-26T18:22:33.584Z",
+  "steps": [
+    {
+      "name": "论文库列表加载",
+      "ok": true,
+      "rows": 38
+    },
+    {
+      "name": "目录状态横幅",
+      "ok": true,
+      "banner": "已连接论文库 · 共 38 篇"
+    },
+    {
+      "name": "主题筛选来自 category",
+      "ok": true,
+      "themeOptions": 5
+    },
+    {
+      "name": "搜索筛选",
+      "ok": true,
+      "filtered": 2,
+      "hits": "匹配 2 / 38 篇"
+    },
+    {
+      "name": "勾选库内论文",
+      "ok": true,
+      "selectedText": "已选 1 / 6",
+      "chip": "QLORA\n×"
+    },
+    {
+      "name": "1.6.1 框架生成（无模型后端）明确报 501",
+      "ok": true,
+      "stFw": "框架生成失败（HTTP 501）：此功能尚未启用"
+    },
+    {
+      "name": "1.6.2 本地架构图",
+      "ok": true,
+      "dgStatus": "本地生成完成 · 4 个步骤 · 本地 SVG",
+      "codeLines": 9
+    },
+    {
+      "name": "1.6.3 本地 CSV 图表",
+      "ok": true,
+      "chartStatus": "完成 · 4 行 × 4 列 · 图型 bar（本地规则）",
+      "caption": "示例数据：四种配置的准确率、平均延迟与显存对比。柱状图，横轴「配置」，纵轴「准确率(%)、平均延迟(ms)、显存(GB)」；共 4 行数据；",
+      "tableRows": 4,
+      "pngBytes": 116594
+    },
+    {
+      "name": "三线表与图注追加到文稿",
+      "ok": true,
+      "editorChars": 476
+    },
+    {
+      "name": "状态检查",
+      "ok": true,
+      "paperCount": 38,
+      "selectedCount": 1,
+      "audit": "含 2 处待填项"
+    }
+  ],
+  "errors": [],
+  "failedResponses": [
+    {
+      "status": 501,
+      "url": "http://127.0.0.1:49359/v3/writing/framework"
+    }
+  ],
+  "ok": true,
+  "pageErrors": [],
+  "finishedAt": "2026-12-26T18:22:36.317Z"
+}

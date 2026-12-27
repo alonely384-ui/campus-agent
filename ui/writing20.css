@@ -1,0 +1,14 @@
+.bar20{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #cfb788;padding-bottom:14px}
+.bar20 strong{font:600 19px Georgia,"Songti SC",serif;color:#183355}
+#save20{margin-right:auto;font-size:12px;color:#536679}
+.grid20{display:grid;grid-template-columns:170px minmax(0,1fr) minmax(215px,24%);gap:20px;padding-top:16px;color:#183355}
+#draft20{min-height:60vh;line-height:30px;font-family:Georgia,"Songti SC",serif;font-size:16px;padding:24px;border:1px solid #e4dfd3;background:#fffefa;color:#182939;box-sizing:border-box}
+.grid20>div{max-height:65vh;overflow:auto;overflow-wrap:anywhere}
+.grid20 small,.grid20 p{font-size:13px;line-height:1.7;color:#536679}
+#outline20 button,.import20{display:block;cursor:pointer;background:transparent;text-align:left;color:#234e77;padding:9px;border:none;overflow-wrap:anywhere}
+#outline20 button:hover,.import20:hover{background:#eef4fa}
+#table20{border-collapse:collapse;border-block:2px solid #22374b;width:100%;margin:14px 0;font-variant-numeric:tabular-nums}
+#table20 th{border-bottom:1px solid #22374b}
+#table20 :is(th,td){padding:7px 12px;text-align:right}
+#table20 tr>:first-child{text-align:left}
+@media(max-width:920px){.grid20{grid-template-columns:1fr}.grid20>div:first-child{max-height:130px}.tabs{flex-wrap:wrap}}

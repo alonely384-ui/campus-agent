@@ -1,0 +1,59 @@
+.hj-chat .app__main{position:relative;display:flex;flex-direction:column;height:100dvh;overflow:hidden;--pad:clamp(18px,3.2vw,56px)}
+.hj-chat #greeting,.hj-chat .study-row[hidden],.hj-chat.has-conv .study-intro,.hj-chat .study-proof[hidden],.hj-chat .study-log[hidden]{display:none!important}
+.study-top{padding:22px var(--pad) 16px;border-bottom:1px solid #d9e2f0;flex:none;background:#f9fbff}
+.study-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.study-row h1{font:700 28px var(--hj-serif);margin:0 12px 0 0}
+.study-row :is(h1,strong){color:#122944}
+.study-row strong,#studyProject{margin-right:auto}
+.study-row :is(button,select),.study-intro button,.study-log button,.study-table button,.study-full button{font:14px/1.5 system-ui;color:#244160;border:1px solid #d4dfef;background:#fff;border-radius:12px;padding:7px 13px;cursor:pointer;max-width:100%}
+#studyProject{max-width:210px;background:#edf3fb;border-color:transparent}
+#studyNew{color:white;background:#203958;border-color:#203958}
+#studyFiles{margin-top:15px;max-height:105px;overflow:auto}
+#studyFiles small,.study-log small,.study-intro small{color:#687f9b;font-size:12px}
+#studyFiles .study-file{max-width:min(245px,44%);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;background:#e8f0fa;border-color:#dce7f5}
+#studyActions{margin-top:12px;font-size:13px;accent-color:#9d352c}
+#studyActions button{padding:4px 10px}
+.study-row a{margin-left:auto;color:#873226;text-decoration:none}
+.hj-chat .app__main #chatScroll{flex:1 1 0!important;display:block!important;min-height:0;overflow:auto;padding:0 var(--pad);background:transparent}
+.hj-chat #chat{margin:auto;padding:20px 0;max-width:1000px}
+.study-intro{max-width:940px;margin:22px auto;color:#19314c}
+.study-intro h2{margin:24px 0 12px;font:600 19px var(--hj-serif)}
+.study-intro button{margin:0 8px 7px 0}
+.study-intro .study-paper{display:flex;gap:16px;align-items:center;justify-content:space-between;text-align:left;width:100%;border:0;border-radius:0;background:none;border-bottom:1px solid #dae3ef;font:16px/1.5 Georgia,SimSun;padding:12px 3px}
+.study-intro small{white-space:nowrap}
+.study-intro button:hover,.study-row button:hover,.study-log button:hover{background:#e5eef9}
+.hj-chat .app__main .dock{flex:none!important;position:relative!important;inset:auto!important;padding:12px var(--pad) 14px!important;margin:0!important;z-index:9;overflow:visible}
+.hj-chat .app__main .dock__inner{width:100%;max-width:1000px!important;margin:auto}
+.hj-chat .app__main .dock .dock__box{box-sizing:border-box;width:100%;display:block;position:relative;min-height:0;border:1px solid #ccdbef;background:linear-gradient(120deg,#fff,#edf4ff);border-radius:24px;box-shadow:0 7px 24px #19375815;padding:14px 18px;overflow:visible}
+.hj-chat .app__main .dock #q{font:17px/1.6 system-ui!important;padding:0!important;width:100%;min-height:42px;background:transparent}
+.hj-chat .app__main .dock #pickFiles{position:static}
+.hj-chat .app__main .dock__tools{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+.hj-chat .app__main #pick{position:static;margin-right:auto;order:-1}
+.hj-chat .app__main #pick summary{max-width:130px}
+.hj-chat .app__main #pick .pick-list{top:auto;bottom:calc(100% + 8px);right:auto;left:0;background:#fff;max-height:48dvh;overflow:auto;width:min(550px,100%)}
+.hj-chat .app__main .hj-model-menu{top:auto;bottom:calc(100% + 12px);background:#fff}
+.hj-chat .app__main #modelModeNotice,.hj-chat .app__main #status{position:static;display:block;margin:5px auto 0!important;color:#526884;font-size:12px;text-align:center}
+.hj-chat #modelModeNotice[hidden],.hj-chat .app__main #status:empty{display:none}
+.study-log,.study-proof{position:absolute;top:64px;bottom:0;z-index:30;background:#f7faff;padding:18px;overflow:auto;box-sizing:border-box;box-shadow:0 12px 35px #19395e24}
+.study-log{left:0;width:min(305px,95%)}
+.study-proof{right:0;width:min(48%,760px);display:flex;flex-direction:column}
+.study-proof iframe{margin-top:10px;width:100%;border:none;flex:1;background:white}
+.study-log input{width:100%;padding:10px;border:1px solid #d7e0ed;border-radius:12px;margin:15px 0;box-sizing:border-box}
+.study-log h3{font:15px var(--hj-serif);color:#647896}
+.study-log article{margin:6px 0;padding:7px;border-radius:12px}
+.study-log article.current{background:#e5edf8}
+.study-log article button{border:0;background:none;text-align:left;padding:4px;overflow-wrap:anywhere}
+.study-log article div{display:flex;align-items:center}
+.study-log article div button{font-size:12px;flex:none}
+.study-log small{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.study-table{overflow:auto}.study-full{width:94vw;height:88vh;border:0;border-radius:18px;padding:24px;overflow:auto}.study-full::backdrop{background:#0c22475c}
+:is(.study-full,.study-table) table{border-collapse:collapse;width:100%}
+:is(.study-full,.study-table) :is(td,th){border:1px solid #cedaec;padding:12px;min-width:115px}
+@media(min-width:1200px){.hj-chat .app__main.with-log:not(.with-proof)>:is(.study-top,#chatScroll,.dock){margin-left:305px!important;width:calc(100% - 305px)!important;box-sizing:border-box}.hj-chat .app__main.with-proof>:is(.study-top,#chatScroll,.dock){width:52%!important;box-sizing:border-box}}
+@media(max-width:1199px){.study-proof{width:92%}}
+@media(max-width:690px){.study-top{padding:12px}.study-row{gap:6px}.study-row h1{font-size:20px}#studyProject{max-width:110px}.study-row :is(button,select){padding:5px 7px;font-size:12px}.hj-chat .app__main .dock{padding:8px!important}.hj-chat .app__main .dock__tools{gap:5px}.hj-chat .app__main #pick summary{max-width:58px}.hj-chat .app__main .hj-model-menu{right:-45px}.study-intro h2{margin-top:12px}}
+#studyFiles .study-file{display:inline-flex;align-items:center;gap:9px}
+.study-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.study-file i{flex:none;font:16px Georgia;color:#6a7891}
+.study-intro{padding-bottom:16px}
+.hj-chat .app__main #chatScroll{padding-bottom:10px}

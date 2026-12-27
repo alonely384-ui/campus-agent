@@ -1,0 +1,162 @@
+/* Only the launcher and its menu. The host owns all viewport and scroll rules. */
+.orb-anchor,.radial-layer {
+ --hj-navy:#142b4d;
+ --hj-gold:#b57b28;
+ --hj-line-warm:#dcd4c3;
+ --hj-sans:"Microsoft YaHei","PingFang SC",sans-serif;
+}
+.orb-anchor,.orb-anchor *,.radial-layer,.radial-layer *{box-sizing:border-box;margin:0}
+.radial-layer[hidden],.orb-anchor[hidden]{display:none!important}
+/* ===== 真 3D 悬浮球与四态精修菜单 ===== */
+.orb-anchor {
+  position: fixed;
+  z-index: 90;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  outline: none;
+  transition: left .30s cubic-bezier(.22, 1, .36, 1), top .30s cubic-bezier(.22, 1, .36, 1);
+}
+.orb-anchor:focus-visible {
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(181, 123, 40, .45);
+}
+.orb-anchor.dragging { cursor: grabbing; transition: none !important; }
+.orb-anchor::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: -4px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(20, 32, 48, .28) 0%, rgba(20, 32, 48, 0) 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+.orb-canvas {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  pointer-events: none;
+}
+
+/* 四入口弧形菜单：完整保留 v1 宣纸白圆徽 + 1.65px 线性 SVG + 向内弧形布局，仅精修四态反馈 */
+.radial-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  pointer-events: none;
+}
+.radial-item {
+  position: fixed;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px 6px 7px;
+  background: rgba(255, 253, 248, .96);
+  border: 1px solid var(--hj-line-warm);
+  border-radius: 99px;
+  color: var(--hj-navy);
+  font: 600 12.5px/1 var(--hj-sans);
+  box-shadow: 0 8px 22px rgba(20, 43, 77, .14), inset 0 1px 0 rgba(255, 255, 255, .92);
+  cursor: pointer;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) scale(.44);
+  opacity: 0;
+  outline: none;
+  transition:
+    transform .26s cubic-bezier(.22, 1.16, .36, 1),
+    opacity .19s ease,
+    border-color .16s ease,
+    box-shadow .16s ease,
+    background .16s ease,
+    color .16s ease;
+}
+.radial-item.side-left {
+  flex-direction: row-reverse;
+  padding: 6px 7px 6px 13px;
+}
+.radial-item.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+/* 1. 悬停：轻柔微移 3px + 雅金描边 + 暖宣底 + 黛蓝暖金图标 */
+.radial-item.open:hover {
+  border-color: var(--hj-gold);
+  background: #fff9ec;
+  box-shadow: 0 10px 26px rgba(20, 43, 77, .19);
+  color: #0e2240;
+  transform: translate(calc(-50% - 3px), -50%) scale(1.015);
+}
+.radial-item.side-left.open:hover {
+  transform: translate(calc(-50% + 3px), -50%) scale(1.015);
+}
+/* 2. 按下：扎实阻尼压感 */
+.radial-item.open:active {
+  transform: translate(calc(-50% - 2px), -50%) scale(.95);
+  transition-duration: .09s;
+  box-shadow: 0 4px 12px rgba(20, 43, 77, .16);
+}
+.radial-item.side-left.open:active {
+  transform: translate(calc(-50% + 2px), -50%) scale(.95);
+}
+/* 3. 已激活/点亮态（例如阅读透镜开启后保持点亮） */
+.radial-item.is-active {
+  border-color: var(--hj-gold);
+  background: #fff7e5;
+  color: #0e2240;
+  box-shadow: 0 8px 22px rgba(181, 123, 40, .20), inset 0 0 0 1px rgba(181, 123, 40, .22);
+}
+.radial-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f2f4f8;
+  border: 1px solid #d9e0ea;
+  color: var(--hj-navy);
+  flex-shrink: 0;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+}
+.radial-item:hover .radial-ico,
+.radial-item.is-active .radial-ico {
+  background: var(--hj-navy);
+  border-color: var(--hj-navy);
+  color: #f4d898;
+}
+.radial-ico svg { width: 15px; height: 15px; }
+
+/* 圆徽右上角微金点亮指示（仅激活态出现，克制精致且不被胶囊圆角裁切） */
+.radial-dot {
+  position: absolute;
+  top: 4px;
+  left: 29px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5aa3e;
+  border: 1.5px solid #fffdf8;
+  box-shadow: 0 0 0 2px rgba(217, 160, 67, .28);
+  opacity: 0;
+  transform: scale(.4);
+  transition: opacity .18s ease, transform .20s cubic-bezier(.22, 1.25, .36, 1);
+}
+.radial-item.side-left .radial-dot {
+  left: auto;
+  right: 29px;
+}
+.radial-item.is-active .radial-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+

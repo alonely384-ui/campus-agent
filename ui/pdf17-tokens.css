@@ -1,0 +1,168 @@
+/* ==========================================================================
+   科研小助手 · 衡简 1.1 文献库与版本管理扩展 Design Tokens
+   --------------------------------------------------------------------------
+   依赖基础变量：web/design-system.css
+   用法：在原型或改造后的文献库页中紧随 design-system.css 引入本文件。
+   所有文本对比度均满足 WCAG AA（≥ 4.5:1）。
+   ========================================================================== */
+
+:root {
+  /* 焦点与无障碍 */
+  --p17-focus-ring: 0 0 0 3px rgba(26, 115, 232, 0.25);
+
+  /* 上传预检与单项队列状态 */
+  --p17-queue-bg: var(--gray-0, #ffffff);
+  --p17-queue-border: var(--gray-200, #e3e7ee);
+  --p17-status-ready-bg: var(--blue-50, #eef4fd);
+  --p17-status-ready-fg: var(--blue-700, #1558b0);
+  --p17-status-ok-bg: var(--green-50, #e8f5ec);
+  --p17-status-ok-fg: var(--green-700, #1a7f37);
+  --p17-status-warn-bg: var(--amber-50, #fff8e6);
+  --p17-status-warn-fg: var(--amber-900, #8a5a00);
+  --p17-status-err-bg: var(--red-50, #fdecec);
+  --p17-status-err-fg: var(--red-700, #b3261e);
+
+  /* 版本与内容形态徽标 */
+  --p17-ver-default-bg: var(--blue-50, #eef4fd);
+  --p17-ver-default-fg: var(--blue-700, #1558b0);
+  --p17-ver-old-bg: var(--gray-100, #f3f5f8);
+  --p17-ver-old-fg: var(--gray-700, #374151);
+  --p17-mode-text-bg: var(--green-50, #e8f5ec);
+  --p17-mode-text-fg: var(--green-700, #1a7f37);
+  --p17-mode-ocr-bg: var(--purple-50, #f2eefb);
+  --p17-mode-ocr-fg: var(--purple-700, #6b4fa8);
+
+  /* 去重推荐面板 */
+  --p17-dedup-bg: var(--bg-warm, #fffdf3);
+  --p17-dedup-border: var(--amber-200, #f0dca8);
+
+  /* 列表 / 卡片双视图与批量操作栏 */
+  --p17-card-bg: var(--gray-0, #ffffff);
+  --p17-card-border: var(--gray-200, #e3e7ee);
+  --p17-card-hover-border: var(--blue-200, #c6d9f9);
+  --p17-card-radius: 12px;
+  --p17-card-gap: 14px;
+  --p17-batch-bar-bg: var(--gray-900, #111827);
+  --p17-batch-bar-fg: var(--gray-0, #ffffff);
+
+  /* 本地回收站与公网清理提示 */
+  --p17-trash-bg: var(--amber-50, #fff8e6);
+  --p17-trash-fg: var(--amber-900, #8a5a00);
+  --p17-fav-fg: #b45309;
+}
+
+.p17-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.p17-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.p17-badge-default { background: var(--p17-ver-default-bg); color: var(--p17-ver-default-fg); }
+.p17-badge-old { background: var(--p17-ver-old-bg); color: var(--p17-ver-old-fg); }
+.p17-badge-text { background: var(--p17-mode-text-bg); color: var(--p17-mode-text-fg); }
+.p17-badge-ocr { background: var(--p17-mode-ocr-bg); color: var(--p17-mode-ocr-fg); }
+.p17-badge-warn { background: var(--p17-status-warn-bg); color: var(--p17-status-warn-fg); }
+.p17-badge-err { background: var(--p17-status-err-bg); color: var(--p17-status-err-fg); }
+
+.p17-focusable:focus-visible {
+  outline: none;
+  box-shadow: var(--p17-focus-ring);
+}
+
+.p17-grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: var(--p17-card-gap);
+}
+
+.p17-dedup-card {
+  background: var(--p17-dedup-bg);
+  border: 1px solid var(--p17-dedup-border);
+  border-radius: var(--p17-card-radius);
+  padding: 14px 16px;
+}
+
+.p17-batch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--p17-batch-bar-bg);
+  color: var(--p17-batch-bar-fg);
+}
+/* 衡简 1.1 正式接线样式补充（宣纸浅底 + 黛蓝主色 + 雅金点缀 + 390px 窄屏零溢出） */
+.p17-shell [hidden] { display: none !important; }
+.p17-shell { min-width: 0; max-width: 100%; overflow-x: hidden; }
+.p17-auth-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 14px; padding: 12px 16px; margin-bottom: 14px;
+  background: linear-gradient(135deg, #fcfaf5 0%, #f5f7fb 100%);
+  border: 1px solid #d9e0ec; border-left: 4px solid #1e3a5f; border-radius: 12px;
+}
+.p17-auth-info { min-width: 0; flex: 1 1 260px; font-size: 13px; color: var(--text-primary); }
+.p17-auth-quota { font-size: 12px; color: var(--text-muted); margin-top: 3px; word-break: break-word; }
+.p17-auth-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.p17-auth-form input {
+  padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 8px;
+  font-size: 13px; min-width: 0; width: 120px; background: #fff;
+}
+.p17-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.p17-tab-btn {
+  padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border-color);
+  background: var(--bg-surface); color: var(--text-secondary); font-size: 13.5px; cursor: pointer;
+}
+.p17-tab-btn.on { background: #1e3a5f; color: #fff; border-color: #1e3a5f; font-weight: 600; }
+.p17-notice { padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; font-size: 13px; }
+.p17-notice--info { background: #eef4fd; color: #1558b0; border: 1px solid #c6d9f9; }
+.p17-notice--err { background: #fdecec; color: #b3261e; border: 1px solid #f6c9c9; }
+.p17-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.p17-toolbar input[type="search"], .p17-toolbar select {
+  padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 8px;
+  font-size: 13px; background: #fff; min-width: 0; max-width: 100%;
+}
+.p17-proj-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px;
+  margin-bottom: 12px; border-radius: 10px; background: #fcfaf5; border: 1px solid #e7d9b5; font-size: 12.5px;
+}
+.p17-q-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px;
+  border-bottom: 1px dashed var(--border-color); font-size: 12.5px;
+}
+.p17-q-name { flex: 1 1 200px; min-width: 0; word-break: break-all; }
+.p17-inline-dup { width: 100%; padding: 6px 8px; background: #fff8e6; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.p17-row-main { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 260px; min-width: 0; }
+.p17-row-info { min-width: 0; flex: 1 1 auto; }
+.p17-row-title { font-weight: 600; word-break: break-word; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.p17-row-acts { flex-wrap: wrap; }
+.p17-chip { display: inline-block; padding: 1px 6px; border-radius: 6px; background: #eef2f7; color: #1e3a5f; font-size: 11px; margin-left: 4px; }
+.p17-chip--tag { background: #f3f5f8; color: #5c6672; }
+.p17-ver-drawer {
+  margin-top: 14px; padding: 14px 16px; border-radius: 12px;
+  background: #fcfaf5; border: 1px solid #e7d9b5;
+}
+.p17-ver-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--border-color); }
+.p17-card-item { flex-direction: column; align-items: stretch; }
+@media (max-width: 600px) {
+  .p17-auth-form input { width: 100%; flex: 1 1 120px; }
+  .lib-row { flex-direction: column; align-items: stretch; }
+  .p17-toolbar > * { max-width: 100%; }
+}
+
+/* R12 hidden */
+[hidden]{display:none!important}

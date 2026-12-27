@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><script src="../shared.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>衡简 · 写作助手</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="stylesheet" href="../quick-translate.css" />
+  <link rel="stylesheet" href="studio.css" />
+  <script src="../vendor/echarts/echarts.min.js"></script>
+  <script src="../quick-translate.js"></script>
+<script>
+try{
+ const store='hengjian.studio21.materials.v1',items=JSON.parse(localStorage.getItem(store)||'[]').filter(r=>!r.id.startsWith('excerpt:'));
+ for(const n of JSON.parse(localStorage.getItem('hj.paper.notes.v1')||'[]'))if(n.text)items.push({id:'excerpt:'+n.id,kind:'quote',title:n.title+' · p.'+n.page,content:n.text,filename:n.file,createdAt:Date.now()});
+ localStorage.setItem(store,JSON.stringify(items))
+}catch(e){console.warn('摘录未能读取')}
+</script><link rel="stylesheet" href="../shared.css"></head>
+<body>
+  <nav class="st-nav" aria-label="衡简主导航">
+    <a class="st-brand" href="../index.html">
+      <svg width="32" height="34" viewBox="0 0 40 42" stroke="#153157" stroke-width="1.8" fill="none" aria-hidden="true">
+        <circle cx="20" cy="19" r="16" />
+        <ellipse cx="20" cy="19" rx="8" ry="17" transform="rotate(28 20 19)" />
+        <ellipse cx="20" cy="19" rx="19" ry="6" transform="rotate(-24 20 19)" stroke="#bb872d" />
+        <path d="M8 39H32M20 35V39M8 4L32 34" />
+        <circle cx="20" cy="19" r="3" fill="#bd8b33" />
+      </svg>
+      <strong>衡简</strong>
+    </a>
+    <a class="st-nav-item" href="../index.html">⌂　首页</a>
+    <a class="st-nav-item" href="../library.html">▤　文献库</a>
+    <a class="st-nav-item" href="../atlas.html">◎　引用星图</a>
+    <a class="st-nav-item" href="../insight20/index.html">◇　领域洞察</a>
+    <a class="st-nav-item" href="../analysis.html">◧　论文分析</a>
+    <a class="st-nav-item on" href="index.html">✎　写作工作台</a>
+    <a class="st-nav-item" href="../compare.html">⇄　多篇对比</a>
+    <a class="st-nav-item" href="../local-study.html">⌘　本地研读</a>
+    <div class="st-nav-foot">
+      <a class="st-nav-item" href="../reader.html">阅读与摘录</a>
+      <button type="button" class="st-btn sm" id="btnGuide">使用说明</button>
+    </div>
+  </nav>
+  <div class="st-nav-mask" id="navMask"></div>
+
+  <header class="st-top">
+    <button type="button" id="navToggleBtn" aria-label="展开导航">☰</button>
+    <div>
+      <div class="st-top-title">衡简 · 写作工作台</div>
+      <div class="st-top-sub">从文献摘录到正文 · 富文本与 Markdown</div><div id="surveyImportStatus" role="status"></div>
+    </div>
+    <div class="st-top-right">
+      <button type="button" class="st-btn sm gold" id="loadSampleBtn" hidden>载入离线样例目录</button>
+      <div id="catalogBanner" class="st-banner demo">正在探测论文库…</div>
+    </div>
+  </header>
+
+  <main class="st-wrap">
+    <div class="st-ws-tabs" id="wsTabs" role="tablist" aria-label="写作工作区切换">
+      <button type="button" data-ws-tab="desk" class="on" role="tab" aria-selected="true">论文编辑</button>
+      <button type="button" data-ws-tab="p1" role="tab" aria-selected="false">1.6.1 框架生成</button>
+      <button type="button" data-ws-tab="p2" role="tab" aria-selected="false">1.6.2 架构图</button>
+      <button type="button" data-ws-tab="p3" role="tab" aria-selected="false">1.6.3 数据可视化</button>
+      <button type="button" data-ws-tab="p4" role="tab" aria-selected="false">1.6.4 中译英</button>
+    </div>
+
+    <!-- ===== ① 核心写作工作台 ===== -->
+    <section class="st-ws-pane" data-ws-pane="desk">
+      <!-- 文稿管理栏 -->
+      <div class="st-docbar">
+        <select id="docSelect" aria-label="切换文稿"></select>
+        <input id="docTitleInput" class="st-doc-title" type="text" placeholder="文稿标题" aria-label="文稿标题" />
+        <span id="saveState" class="st-save">等待输入</span>
+        <div class="st-doc-acts">
+          <button type="button" class="st-btn sm" id="newDocBtn">＋ 新建</button>
+          <button type="button" class="st-btn sm" id="dupDocBtn">复制</button>
+          <button type="button" class="st-btn sm danger" id="delDocBtn">删除</button>
+          <button type="button" class="st-btn sm" id="templateBtn">五节提纲</button>
+          <label class="st-btn sm" style="cursor:pointer">导入<input type="file" id="importFileInput" accept=".md,.markdown,.txt" hidden /></label>
+          <button type="button" class="st-btn sm" id="sendToTranslateBtn">送往翻译</button>
+          <button type="button" class="st-btn sm" id="exportHtmlBtn">导出 HTML</button>
+          <button type="button" class="st-btn sm primary" id="exportMdBtn">导出 Markdown</button>
+        </div>
+      </div>
+
+      <!-- 研究方向起草 + 文献搜索多选 -->
+      <div class="draft-tools"><button id="foldSources" type="button" aria-expanded="true" aria-controls="sourcesPanel">收起起草与选文 ↑</button><button type="button" id="jumpEditor">直接写正文 ↓</button></div>
+      <div class="st-compose-card" id="sourcesPanel">
+        <div class="st-compose-left">
+          <div class="st-eyebrow">文献起草</div>
+          <h2>研究问题</h2>
+          <textarea id="ideaInput" placeholder="例如：如何降低大模型训练与长文档推理中的显存开销，同时保持检索与生成质量？"></textarea>
+          <div class="st-idea-meta">
+            <button type="button" class="st-btn sm" id="toggleFollowupsBtn">展开研究方向追问 ▾</button>
+            <span id="ideaCharCount">0 / 400</span>
+          </div>
+
+          <div id="followupPanel" class="st-followup-panel" hidden>
+            <div id="followupGroups"></div>
+            <label class="st-fg-label" for="followupCustom">自定义追问补充</label>
+            <input id="followupCustom" type="text" placeholder="例如：优先对比 FlashAttention 与 ZeRO 的适用边界" />
+            <div class="st-composed-preview" id="ideaComposedPreview"></div>
+          </div>
+
+          <div class="st-compose-cta">
+            <button type="button" class="st-btn primary" id="draftBtn">DeepSeek · 起草正文</button>
+            <button type="button" class="st-btn danger" id="draftCancelBtn" hidden>取消</button>
+            <span class="st-muted">读取所选 1–20 篇正文节选 · 未知实验留待填写</span>
+          </div>
+
+          <div class="st-draft-fb" id="draftFeedback" data-phase="idle" hidden>
+            <div class="st-dsteps">
+              <span class="st-dstep">① 校验文献范围</span>
+              <span class="st-dstep">② 对照原文起草</span>
+              <span class="st-dstep">③ 编号核验回填</span>
+              <span id="draftElapsed"></span>
+            </div>
+            <div class="st-fb-msg" id="draftFeedbackMsg"></div>
+          </div>
+        </div>
+
+        <div class="st-compose-right">
+          <div class="st-pick-head">
+            <button class="hjSelectMany" type="button" id="stPickMany">从文献库多选</button>
+            <span class="st-muted">论文库已有论文直接勾选，无需上传</span>
+            <span id="selectedCount" class="st-pick-count">已选 0 / 20</span>
+          </div>
+          <div id="selectedChips" class="st-sel-chips"></div>
+          <div class="st-filter-row">
+            <input id="paperSearch" type="search" placeholder="搜索标题 / 文件名 / arXiv / 主题…" aria-label="搜索论文" />
+            <select id="themeFilter" aria-label="按主题筛选"><option value="">全部主题</option></select>
+            <select id="yearFilter" aria-label="按年份筛选"><option value="">全部年份</option></select>
+            <select id="sortSelect" aria-label="排序方式">
+              <option value="year-desc">年份从新到旧</option>
+              <option value="year-asc">年份从旧到新</option>
+              <option value="cited">按被引数</option>
+              <option value="title">按标题</option>
+            </select>
+          </div>
+          <div class="st-filter-sub">
+            <button type="button" class="st-btn sm" id="onlySelectedBtn">仅看已选</button>
+            <button type="button" class="st-btn sm" id="onlyStarredBtn">仅看收藏</button>
+            <button type="button" class="st-btn sm" id="pickTop6Btn">前 12 篇</button>
+            <button type="button" class="st-btn sm" id="clearPickBtn">清空</button>
+            <span id="paperHitCount" class="st-muted" style="margin-left:auto"></span>
+          </div>
+          <div id="paperList" class="st-paper-list"></div>
+          <div id="paperToast" class="st-status"></div>
+        </div>
+      </div>
+
+      <!-- 三栏编辑区 -->
+      <div class="st-desk-grid">
+        <aside class="st-panel">
+          <div class="st-side-tabs" id="sideTabs">
+            <button type="button" data-side-tab="outline" class="on">章节大纲</button>
+            <button type="button" data-side-tab="mindmap">导图</button>
+            <button type="button" data-side-tab="materials">素材夹</button>
+          </div>
+          <div class="st-side-body" id="sideContent"></div>
+        </aside>
+
+        <section class="st-panel">
+          <div class="st-ed-bar">
+            <div class="st-seg" id="editorModeBar" role="group" aria-label="编辑模式">
+              <button type="button" data-ed-mode="md">Markdown</button>
+              <button type="button" data-ed-mode="rich">富文本</button>
+              <button type="button" data-ed-mode="split" class="on">分屏预览</button>
+            </div>
+            <div class="st-fmt-bar" id="formatBar">
+              <button type="button" data-fmt="h2" title="二级标题">H2</button>
+              <button type="button" data-fmt="h3" title="三级标题">H3</button>
+              <button type="button" data-fmt="bold" title="加粗"><b>B</b></button>
+              <button type="button" data-fmt="italic" title="斜体"><i>I</i></button>
+              <button type="button" data-fmt="ul" title="无序列表">• 列表</button>
+              <button type="button" data-fmt="quote" title="引用块">❝</button>
+              <button type="button" data-fmt="cite" title="插入引文">[C1]</button>
+              <button type="button" data-fmt="table" title="插入三线表">⊞ 表格</button>
+            </div>
+          </div>
+
+          <div class="st-editor-body" id="editorBody" data-mode="split">
+            <div id="mdPaneWrap">
+              <textarea id="mdEditor" aria-label="Markdown 正文编辑器" placeholder="用 ## 标记章节标题，用 [C1] 标记参考文献编号…"></textarea>
+            </div>
+            <div id="richPaneWrap" hidden>
+              <div id="richEditor" class="st-rich" contenteditable="true" aria-label="富文本正文编辑器"></div>
+            </div>
+            <div id="previewPaneWrap">
+              <div id="mdPreview" class="st-md-view" aria-label="实时排版预览"></div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="st-panel st-audit-panel">
+          <div class="st-audit-head">
+            <h3>引用核对 · 审查</h3>
+            <button type="button" class="st-btn sm" id="runAuditBtn">执行审查</button>
+          </div>
+          <div id="auditSummary"></div>
+          <div class="st-sec-pills" id="auditSections"></div>
+          <div class="st-ph-box" id="auditPlaceholders" hidden></div>
+          <div id="auditStatus" class="st-status" style="margin-bottom:6px"></div>
+          <button class="st-btn sm primary" id="audit21">核对数值与原文</button><small>最多 20 篇 · 全文定位 · 不调用模型</small><div id="audit21Out" style="white-space:pre-wrap;font-size:14px;line-height:1.7"></div><div class="st-audit-sources" id="auditSources"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===== ② 1.6.1 框架生成 ===== -->
+    <section class="st-ws-pane st-card" data-ws-pane="p1" hidden>
+      <label class="st-label" for="fwIdea">研究 idea（一句话说清你要解决什么问题）</label>
+      <textarea id="fwIdea" style="width:100%;min-height:86px">利用稀疏注意力降低长文档问答中 Transformer 的计算开销，同时保持检索质量</textarea>
+      <div class="st-row" style="margin-top:8px;align-items:flex-end">
+        <div class="st-col" style="max-width:220px">
+          <label class="st-label" for="fwCandN">候选文献池大小（4–40）</label>
+          <input type="text" id="fwCandN" value="32" style="width:100%" />
+        </div>
+        <div class="st-col" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="st-btn primary" title="依据关键词检索生成五节提纲，不调用模型" id="btnFramework">生成论文框架</button>
+          <button type="button" class="st-btn gold" id="sendFwBtn" hidden>送入论文编辑 →</button>
+          <span class="st-status" id="stFw" style="margin:0"></span>
+        </div>
+      </div>
+      <div id="outFw" hidden style="margin-top:14px">
+        <div id="fwCheck"></div>
+        <h3>候选文献池（库内论文前三页关键词匹配）</h3>
+        <div id="fwPool"></div>
+        <h3>写作提纲与原文节选</h3>
+        <div id="fwMd" class="st-md-view" style="min-height:180px"></div>
+        <h3>参考文献（由代码按元数据生成）</h3>
+        <div id="fwRefs"></div>
+      </div>
+    </section>
+
+    <!-- ===== ③ 1.6.2 架构图 ===== -->
+    <section class="st-ws-pane st-card" data-ws-pane="p2" hidden>
+      <label class="st-label" for="dgDesc">要画的系统（用一句话描述结构）</label>
+      <textarea id="dgDesc" style="width:100%;min-height:86px">一个 RAG 问答系统：用户提问后先做意图识别，需要检索时走 BM25 加向量混合检索，然后重排序，最后交给大模型生成带引用的回答</textarea>
+      <div class="st-row" style="margin-top:8px;align-items:flex-end">
+        <div class="st-col" style="max-width:340px">
+          <label class="st-label" for="dgRenderer">渲染器（默认本地 SVG，不调用模型）</label>
+          <select id="dgRenderer" style="width:100%">
+            <option value="local-svg" selected>本地 SVG 预览 + Mermaid 源码</option>
+            <option value="mermaid">Mermaid（流程图，语法稳）</option>
+            <option value="graphviz">Graphviz（论文风格方框图）</option>
+            <option value="tikz">TikZ（LaTeX 原生）</option>
+            <option value="matplotlib">Matplotlib（Python 绘图脚本）</option>
+          </select>
+        </div>
+        <div class="st-col" style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="st-btn primary" id="btnDiagram">生成架构图</button>
+          <span class="st-status" id="stDg" style="margin:0"></span>
+        </div>
+      </div>
+      <div id="outDg" hidden style="margin-top:14px">
+        <div id="dgImg"></div>
+        <h3>生成的代码</h3>
+        <pre class="st-code" id="dgCode"></pre>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--st-line-soft);margin:18px 0" />
+      <h3>或者：查找库里论文的图注与原文页（前 24 页，最多展示 4 页）</h3>
+      <div class="st-row">
+        <div class="st-col"><input type="text" id="pfQuery" list="pfOptions" autocomplete="off" placeholder="论文文件名或标题关键词" style="width:100%" /><datalist id="pfOptions"></datalist></div>
+        <div><button type="button" class="st-btn" id="btnPaperFig">查找原图</button></div>
+      </div>
+      <div id="pfOut" style="margin-top:10px"></div>
+    </section>
+
+    <!-- ===== ④ 1.6.3 数据可视化 ===== -->
+    <section class="st-ws-pane st-card" data-ws-pane="p3" hidden>
+      <label class="st-label" for="csvFile">上传 CSV（自动识别 UTF-8 / GBK，最多 5000 行）</label>
+      <input type="file" id="csvFile" accept=".csv,text/csv" />
+      <div class="st-row" style="margin-top:8px;align-items:center;gap:10px">
+        <button type="button" class="st-btn" id="csvSampleBtn">载入示例 CSV</button>
+        <span class="st-muted">浏览器内解析，不调用模型；也可以直接粘贴 CSV 文本</span>
+      </div>
+      <textarea id="csvText" style="width:100%;min-height:96px;margin-top:8px" placeholder="首行为表头，逗号 / 制表符 / 分号分隔"></textarea>
+      <div class="st-row" style="margin-top:6px">
+        <div class="st-col">
+          <label class="st-label" for="chartKind">图表类型（留空自动选型）</label>
+          <select id="chartKind" style="width:100%">
+            <option value="">自动选择</option>
+            <option value="line">折线图 / 趋势图</option>
+            <option value="bar">柱状图</option>
+            <option value="scatter">散点图</option>
+            <option value="radar">雷达图</option>
+            <option value="radar3d">三维雷达图</option>
+            <option value="pie">饼图</option>
+          </select>
+        </div>
+        <div class="st-col">
+          <label class="st-label" for="chartNote">补充说明（写入图注 caption）</label>
+          <input type="text" id="chartNote" placeholder="例如：五个代表性大模型在 MMLU 上的表现" style="width:100%" />
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="st-btn primary" id="btnChart">生成图表与图注</button>
+        <button type="button" class="st-btn gold" id="appendTableBtn" hidden>追加三线表与图注到文稿 →</button>
+        <span class="st-status" id="stChart" style="margin:0"></span>
+      </div>
+      <div id="outChart" hidden style="margin-top:14px">
+        <h3>交互预览（ECharts）</h3>
+        <div id="chartBox"></div>
+        <h3>自动生成的 Figure Caption</h3>
+        <div id="chartCap" class="st-card" style="background:var(--st-surface);font-size:13px"></div>
+        <div id="chartTableWrap"></div>
+        <h3>导出 PNG（浏览器导出，可下载）</h3>
+        <div id="chartPng"></div>
+      </div>
+    </section>
+
+    <!-- ===== ⑤ 1.6.4 中译英 ===== -->
+    <section class="st-ws-pane st-card" data-ws-pane="p4" hidden>
+      <label class="st-label" for="zhInput">中文原文（每次最多 1800 字，数字、单位、[12] 与 LaTeX 片段原样保留）</label>
+      <textarea id="zhInput" style="width:100%;min-height:170px">本文提出一种基于注意力机制的检索增强生成方法。我们发现，当检索到的文档数量超过五个时，模型的回答准确率反而下降，这可能是由于上下文中的噪声累积所致。为了缓解这一问题，我们在重排序阶段引入了对比学习目标，使得不同文档的相关性得分具有更强的区分度。</textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <button type="button" class="st-btn primary" id="btnZh2en">翻译成学术英文</button>
+        <span class="st-status" id="stZh2en" style="margin:0"></span>
+      </div>
+      <div id="outZh2en" hidden style="margin-top:14px">
+        <h3>译文</h3>
+        <div id="enOut" class="st-md-view" style="min-height:160px"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 使用说明弹窗 -->
+  <div id="guideMask" class="st-mask" hidden>
+    <div class="st-modal" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <div class="st-modal-head">
+        <h2 id="guideTitle">衡简 · 写作工作台使用说明</h2>
+        <button type="button" class="st-btn sm" id="guideX" aria-label="关闭">×</button>
+      </div>
+      <div class="st-modal-body">
+        <p><b>1. 文献多选与起草</b>：右侧支持关键词/主题/年份/收藏筛选并最多勾选 20 篇库内论文；左侧填写研究方向后可展开结构化追问，点击「DeepSeek · 起草正文」实时查看三阶段进度反馈。后端未连通时页面会显式报错，绝不静默伪造。</p>
+        <p><b>2. 双模编辑与大纲导图</b>：支持 Markdown、富文本、分屏预览切换；左侧可切「章节大纲 / SVG 思维导图 / 素材夹」，点击导图节点可直接跳转定位。</p>
+        <p><b>3. 审查与导出</b>：右侧提供引用编号核对、五节结构完整性与待填项检查（本地规则），点击「核对原文 ↗」可跳转到原文节选所在页，请自行核对论断。</p>
+        <p><b>4. 完整保留赛题 1.6 四项能力</b>：顶部标签随时切到「框架生成 / 架构图 / 数据可视化 / 中译英」，生成的框架或 CSV 三线表与图注可一键送入当前文稿。</p>
+      </div>
+      <div class="st-modal-foot">
+        <label style="font-size:12px;color:var(--st-muted);display:flex;align-items:center;gap:6px"><input type="checkbox" id="guideNoMore" /> 以后不再提示</label>
+        <button type="button" class="st-btn primary" id="guideOk">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="writing-local.js"></script><script src="../survey-to-studio.js"></script><script src="../library-picker.js?v=102"></script><script src="dist/hengjian-studio.browser.js?v=103"></script>
+  <script>
+    if (window.HengjianStudio21 && window.HengjianStudio21.initStudioPage) {
+      window.HengjianStudio21.initStudioPage();
+    }
+  </script>
+<link rel="stylesheet" href="desk.css">
+<script>
+(()=>{
+ const panel=document.getElementById('sourcesPanel'),fold=document.getElementById('foldSources');
+ function toggle(hidden){
+   panel.hidden=hidden;fold.setAttribute('aria-expanded',String(!hidden));
+   fold.textContent=hidden?'展开起草与选文 ↓':'收起起草与选文 ↑';
+   sessionStorage.setItem('hj3.studio.fold',String(hidden));
+ }
+ toggle(sessionStorage.getItem('hj3.studio.fold')==='true');
+ fold.onclick=()=>toggle(!panel.hidden);
+ document.getElementById('jumpEditor').onclick=()=>{
+   toggle(true);
+   const editor=document.querySelector('#editorBody textarea:not([hidden]),#editorBody [contenteditable=true]');
+   if(editor?.offsetHeight)editor.focus({preventScroll:true});
+   document.querySelector('.st-desk-grid').scrollIntoView({block:'start'});
+ };
+ document.getElementById('newDocBtn').addEventListener('click',()=>toggle(false));
+})();
+</script><script>function openChart(){if(location.hash==='#chart')document.querySelector('[data-ws-tab="p3"]').click()}
+openChart();addEventListener('hashchange',openChart)</script><link rel="stylesheet" href="../navigation.css"><script defer src="../navigation.js"></script><link rel="stylesheet" href="../models.css"><link rel="stylesheet" href="../theme.css"><script type="module" src="../models.js"></script><script defer src="../theme.js"></script></body>
+</html>

@@ -1,0 +1,628 @@
+{
+  "e78feadadbdbb0b601b3c2bcc81404722cd431a489b307545f9b7bea1e8c4f5b": {
+    "source": "1707.06347v2.pdf",
+    "title": "Proximal Policy Optimization Algorithms",
+    "abstract": "We propose a new family of policy gradient methods for reinforcement learning, which al- ternate between sampling data through interaction with the environment, and optimizing a “surrogate” objective function using stochastic gradient ascent. Whereas standard policy gra- dient methods perform one gradient update per data sample, we propose a novel objective function that enables multiple epochs of minibatch updates. The new methods, which we call proximal policy optimization (PPO), have some of the beneﬁts of trust region policy optimiza- tion (TRPO), but they are much simpler to implement, more general, and have better sample complexity (empirically). Our experiments test PPO on a collection of benchmark tasks, includ- ing simulated robotic locomotion and Atari game playing, and we show that PPO outperforms other online policy gradient methods, and overall strikes a favorable balance between sample complexity, simplicity, and wall-time.",
+    "problem": "论文提出一类新的强化学习策略梯度方法，旨在解决标准策略梯度方法每个数据样本只做一次梯度更新的问题。",
+    "method": "方法通过与环境的交互采样数据，并使用随机梯度上升优化一个“替代”目标函数，该目标函数支持多轮小批量更新。",
+    "contributions": [
+      "提出新的目标函数，使策略梯度方法能够进行多轮小批量更新。",
+      "提出近端策略优化（PPO），具有信赖域策略优化（TRPO）的部分优点，但实现更简单、更通用、样本复杂度更好（经验上）。",
+      "在包括模拟机器人运动和Atari游戏在内的基准任务上测试PPO。"
+    ],
+    "results": [
+      "实验表明PPO优于其他在线策略梯度方法。",
+      "PPO在样本复杂度、简单性和实际耗时之间取得了有利的平衡。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "c464f839fb8d59f7fde92f9b4caa67c2d1f2f196b88f93fb60502249df0aaef7": {
+    "source": "1607.06450v1.pdf",
+    "title": "Layer Normalization",
+    "abstract": "Training state-of-the-art, deep neural networks is computationally expensive. One way to reduce the training time is to normalize the activities of the neurons. A recently introduced technique called batch normalization uses the distribution of the summed input to a neuron over a mini-batch of training cases to compute a mean and variance which are then used to normalize the summed input to that neuron on each training case. This signiﬁcantly reduces the training time in feed- forward neural networks. However, the effect of batch normalization is dependent on the mini-batch size and it is not obvious how to apply it to recurrent neural net- works. In this paper, we transpose batch normalization into layer normalization by computing the mean and variance used for normalization from all of the summed inputs to the neurons in a layer on asingle training case. Like batch normalization, we also give each neuron its own adaptive bias and gain which are applied after the normalization but before the non-linearity. Unlike batch normalization, layer normalization performs exactly the same computation at training and test times. It is also straightforward to apply to recurrent neural networks by computing the normalization statistics separately at each time step. Layer normalization is very effective at stabilizing the hidden state dynamics in recurrent networks. Empiri- cally, we show that layer normalization can substantially reduce the training time compared with previously published techniques.",
+    "problem": "训练最先进的深度神经网络计算代价高昂，而现有的批归一化效果依赖小批量大小，且不易应用于循环神经网络。",
+    "method": "将批归一化转置为层归一化：在单个训练样本上，用一层中所有神经元求和输入计算归一化的均值和方差，并为每个神经元在归一化后、非线性前赋予自适应偏置和增益。",
+    "contributions": [
+      "提出层归一化方法，在单个训练样本上按层计算归一化统计量。",
+      "层归一化在训练和测试时执行完全相同的计算，且可直接应用于循环神经网络（每个时间步单独计算归一化统计量）。",
+      "层归一化能有效稳定循环网络中隐藏状态的动态。"
+    ],
+    "results": [
+      "层归一化能有效稳定循环网络中的隐藏状态动态。",
+      "实验表明，与先前发表的技术相比，层归一化能大幅减少训练时间。",
+      "摘要未提及具体数字。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697": {
+    "source": "1706.03762v7.pdf",
+    "title": "Attention Is All You Need",
+    "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English- to-German translation task, improving over the existing best results, including ensembles, by over 2 BLEU. On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data. ∗Equal contribution. Listing order is random. Jakob proposed replacing RNNs with self-attention and started the effort to evaluate this idea. Ashish, with Illia, designed and implemented the first Transformer models and has been crucially involved in every aspect of this work. Noam proposed scaled dot-product attention, multi-head attention and the parameter-free position representation and became the other person involved in nearly every detail. Niki designed, implemented, tuned and evaluated countless model variants in our original codebase and tensor2tensor. Llion also experimented with novel model variants, was responsible for our initial codebase, and efficient inference and visualizations. Lukasz and Aidan spent countless long days designing various parts of and implementing tensor2tensor, replacing our earlier codebase, greatly improving results and massively accelerating our research. †Work performed while at Google Brain. ‡Work performed while at Google Research. 31st Conference on Neural Information Processing Systems (NIPS 2017), Long Beach, CA, USA. arXiv:1706.03762v7 [cs.CL] 2 Aug 2023",
+    "problem": "现有主流序列转导模型依赖复杂的循环或卷积神经网络，包含编码器和解码器，性能最好的模型还通过注意力机制连接编码器和解码器。",
+    "method": "提出一种新的简单网络架构 Transformer，完全基于注意力机制，摒弃循环和卷积。",
+    "contributions": [
+      "提出完全基于注意力机制、不含循环和卷积的 Transformer 架构。",
+      "在两项机器翻译任务上验证模型质量更优、更易并行且训练时间显著更少。",
+      "将 Transformer 成功应用于英语成分句法分析，表明其可泛化到其他任务。"
+    ],
+    "results": [
+      "在 WMT 2014 英德翻译任务上达到 28.4 BLEU，比现有最佳结果（包括集成模型）提升超过 2 BLEU。",
+      "在 WMT 2014 英法翻译任务上，用八块 GPU 训练 3.5 天后取得 41.8 的单模型最新 BLEU 分数。",
+      "训练成本仅为文献中最佳模型的一小部分。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "c531734c7d9ee647fda9b4f0e1a6abd6d58ad34e862bc945451b09032be3167e": {
+    "source": "1910.02054v3.pdf",
+    "title": "ZeRO: Memory Optimizations Toward Training Trillion Parameter Models",
+    "abstract": "Large deep learning models oﬀer signiﬁcant accuracy gains, but training billions to trillions of parameters is challenging. Existing solutions such as data and model parallelisms exhibit funda- mental limitations to ﬁt these models into limited device memory, while obtaining computation, communication and development eﬃciency. We develop a novel solution, Zero Redundancy Optimizer (ZeRO), to optimize memory, vastly improving training speed while increasing the model size that can be eﬃciently trained. ZeRO eliminates memory redundancies in data- and model-parallel training while retaining low communication volume and high computational granularity, allowing us to scale the model size proportional to the number of devices with sustained high eﬃciency. Our analysis on memory requirements and communication volume demonstrates: ZeRO has the potential to scale beyond 1 Trillion parameters using today’s hardware. We implement and evaluate ZeRO: it trains large models of over 100B parameter with super-linear speedup on 400 GPUs, achieving throughput of 15 Petaﬂops. This represents an 8x increase in model size and 10x increase in achievable performance over state-of-the-art. In terms of usability, ZeRO can train large models of up to 13B parameters (e.g., larger than Megatron GPT 8.3B and T5 11B) without requiring model parallelism which is harder for scientists to apply. Last but not the least, researchers have used the system breakthroughs of ZeRO to create the world’s largest language model (17B parameters) with record breaking accuracy. 1 Extended Introduction Deep Learning (DL) models are becoming larger, and the increase in model size oﬀers signiﬁcant accuracy gain. In the area of Natural Language Processing (NLP), the transformers have paved way for large models like Bert-large (0.3B) [1], GPT-2 (1.5B) [2], Megatron-LM (8.3B) [3], T5 (11B) [4]. To enable the continuation of model size growth from 10s of billions to trillions of parameters, we experience the challenges of training them - they clearly do not ﬁt within the memory of a single device, e.g., GPU or TPU, and simply adding more devices will not help scale the training. Basic data parallelism (DP) does not reduce memory per device, and runs out of mem- ory for models with more than 1.4B parameters on current generation of GPUs with 32 GB memory. Other existing solutions such as Pipeline Parallelism (PP), Model Parallelism (MP), ∗Equal Contributors 1 arXiv:1910.02054v3 [cs.LG] 13 May 2020",
+    "problem": "训练数十亿到数万亿参数的大规模深度学习模型面临挑战：现有数据并行和模型并行方案难以在有限设备内存中容纳这些模型，同时兼顾计算、通信和开发效率。",
+    "method": "提出零冗余优化器（ZeRO），消除数据并行和模型并行训练中的内存冗余，同时保持低通信量和高计算粒度，使模型规模能随设备数量成比例扩展并保持高效率。",
+    "contributions": [
+      "提出ZeRO，消除数据并行和模型并行训练中的内存冗余，同时保留低通信量和高计算粒度。",
+      "通过内存需求和通信量分析表明ZeRO有潜力在当今硬件上扩展到超过1万亿参数。",
+      "实现并评估ZeRO，支持无需模型并行即可训练大规模模型，提升可用性。"
+    ],
+    "results": [
+      "在400块GPU上训练超过100B参数的模型，实现超线性加速，吞吐量达15 Petaflops。",
+      "相比当时最先进方案，模型规模提升8倍，可达性能提升10倍。",
+      "无需模型并行即可训练最多13B参数的模型（大于Megatron GPT 8.3B和T5 11B）。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "ad07e47cedf437a4156419ce5d3076e08a3e59bbfd6dac7cc53df1009cdcbe7f": {
+    "source": "1910.10683v4.pdf",
+    "title": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
+    "abstract": "Transfer learning, where a model is first pre-trained on a data-rich task before being fine- tuned on a downstream task, has emerged as a powerful technique in natural language processing (NLP). The effectiveness of transfer learning has given rise to a diversity of approaches, methodology, and practice. In this paper, we explore the landscape of transfer learning techniques for NLP by introducing a unified framework that converts all text-based language problems into a text-to-text format. Our systematic study compares pre-training objectives, architectures, unlabeled data sets, transfer approaches, and other factors on dozens of language understanding tasks. By combining the insights from our exploration with scale and our new “Colossal Clean Crawled Corpus”, we achieve state-of-the-art results on many benchmarks covering summarization, question answering, text classification, and more. To facilitate future work on transfer learning for NLP, we release our data set, pre-trained models, and code.1",
+    "problem": "探索自然语言处理中迁移学习技术的整体图景，系统比较预训练目标、架构、无标注数据集、迁移方法等因素对语言理解任务的影响。",
+    "method": "提出一个统一框架，将所有基于文本的语言问题转换为文本到文本格式，并在数十个语言理解任务上系统比较预训练目标、架构、无标注数据集、迁移方法等因素。",
+    "contributions": [
+      "引入将所有基于文本的语言问题转换为文本到文本格式的统一框架。",
+      "系统比较预训练目标、架构、无标注数据集、迁移方法等因素在数十个语言理解任务上的表现。",
+      "发布数据集、预训练模型和代码以促进未来迁移学习研究。"
+    ],
+    "results": [
+      "结合探索所得洞见、规模以及新的“Colossal Clean Crawled Corpus”，在涵盖摘要、问答、文本分类等众多基准上取得当时最优结果。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "a41bd7877fd1a6bcbba096b2619618bd2f90e02488f2365644903eb2f7c6a494": {
+    "source": "2001.08361v1.pdf",
+    "title": "Scaling Laws for Neural Language Models",
+    "abstract": "We study empirical scaling laws for language model performance on the cross-entropy loss. The loss scales as a power-law with model size, dataset size, and the amount of compute used for training, with some trends spanning more than seven orders of magnitude. Other architectural details such as network width or depth have minimal effects within a wide range. Simple equations govern the dependence of overﬁtting on model/dataset size and the dependence of training speed on model size. These relationships allow us to determine the optimal allocation of a ﬁxed compute budget. Larger models are signiﬁcantly more sample- efﬁcient, such that optimally compute-efﬁcient training involves training very large models on a relatively modest amount of data and stopping signiﬁcantly before convergence. ∗Equal contribution. Contributions: Jared Kaplan and Sam McCandlish led the research. Tom Henighan contributed the LSTM ex- periments. Tom Brown, Rewon Child, and Scott Gray, and Alec Radford developed the optimized Transformer implementation. Jeff Wu, Benjamin Chess, and Alec Radford developed the text datasets. Dario Amodei provided guidance throughout the project. arXiv:2001.08361v1 [cs.LG] 23 Jan 2020",
+    "problem": "研究语言模型在交叉熵损失上的经验缩放规律，即损失如何随模型规模、数据集规模和训练计算量变化。",
+    "method": "通过实证研究拟合缩放规律，用幂律描述损失与模型规模、数据集规模、训练计算量的关系，并据此推导固定计算预算下的最优分配。",
+    "contributions": [
+      "发现交叉熵损失随模型规模、数据集规模和训练计算量呈幂律缩放，部分趋势跨越七个数量级以上。",
+      "给出简单方程刻画过拟合对模型/数据集规模的依赖以及训练速度对模型规模的依赖。",
+      "基于这些关系确定固定计算预算下的最优分配，并指出更大模型显著更具样本效率。"
+    ],
+    "results": [
+      "损失随模型规模、数据集规模和训练计算量呈幂律缩放，部分趋势跨越超过七个数量级。",
+      "网络宽度或深度等架构细节在较宽范围内影响很小。",
+      "最优计算效率的训练涉及用相对适中的数据训练非常大的模型，并显著早于收敛停止。"
+    ],
+    "limitations": [
+      "摘要未提及",
+      "摘要未提及"
+    ]
+  },
+  "e1fa0519ed8e09a676d56c983e99ead5effd7ef840ae86a186729287469bf883": {
+    "source": "2002.04745v2.pdf",
+    "title": "On Layer Normalization in the Transformer Architecture",
+    "abstract": "The Transformer is widely used in natural lan- guage processing tasks. To train a Transformer however, one usually needs a carefully designed learning rate warm-up stage, which is shown to be crucial to the ﬁnal performance but will slow down the optimization and bring more hyper- parameter tunings. In this paper, we ﬁrst study theoretically why the learning rate warm-up stage is essential and show that the location of layer nor- malization matters. Speciﬁcally, we prove with mean ﬁeld theory that at initialization, for the original-designed Post-LN Transformer, which places the layer normalization between the resid- ual blocks, the expected gradients of the parame- ters near the output layer are large. Therefore, us- ing a large learning rate on those gradients makes the training unstable. The warm-up stage is prac- tically helpful for avoiding this problem. On the other hand, our theory also shows that if the layer normalization is put inside the residual blocks (recently proposed as Pre-LN Transformer), the gradients are well-behaved at initialization. This motivates us to remove the warm-up stage for the training of Pre-LN Transformers. We show in our experiments that Pre-LN Transformers without the warm-up stage can reach comparable results with baselines while requiring signiﬁcantly less training time and hyper-parameter tuning on a wide range of applications. *Equal contribution†Works done while interning at Microsoft Research Asia 1CAS Key Laboratory of Network Data Science and Technology, Institute of Computing Technolog, Chinese Academy of Sciences 2University of Chinese Academy of Sci- ences 3Center for Data Science, Peking University, Beijing Insti- tute of Big Data Research 4Key Laboratory of Machine Perception, MOE, School of EECS, Peking University 5Microsoft Research 6College of Computer Science, Nankai University. Correspon- dence to: Shuxin Zheng <shuxin.zheng@microsoft.com>, Di He <dihe@microsoft.com>. Proceedings of the 37 th International Conference on Machine Learning, Vienna, Austria, PMLR 108, 2020. Copyright 2020 by the author(s).",
+    "problem": "训练 Transformer 通常需要精心设计的学习率 warm-up 阶段，该阶段对最终性能至关重要，但会减慢优化并带来更多超参数调优；论文要研究 warm-up 为何必要以及如何避免它。",
+    "method": "用平均场理论从理论上分析初始化时不同层归一化位置对梯度的影响，比较 Post-LN（层归一化置于残差块之间）与 Pre-LN（层归一化置于残差块内部）Transformer，并据此提出在 Pre-LN Transformer 训练中移除 warm-up 阶段，并通过实验验证。",
+    "contributions": [
+      "从理论上证明初始化时 Post-LN Transformer 输出层附近参数的期望梯度很大，导致大学习率下训练不稳定，从而解释 warm-up 阶段的必要性。",
+      "证明将层归一化放入残差块内部（Pre-LN Transformer）时初始化梯度表现良好，从而可以移除 warm-up 阶段。",
+      "实验表明无 warm-up 的 Pre-LN Transformer 在广泛应用中能达到与基线相当的结果，同时显著减少训练时间和超参数调优。"
+    ],
+    "results": [
+      "无 warm-up 阶段的 Pre-LN Transformer 可达到与基线相当的结果。",
+      "相比基线显著减少训练时间。",
+      "相比基线显著减少超参数调优。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "97fd272f1fdfc18677462d0292f5fbf26ca86b4d1b485c2dba03269b643a0e83": {
+    "source": "2005.14165v4.pdf",
+    "title": "Language Models are Few-Shot Learners",
+    "abstract": "Recent work has demonstrated substantial gains on many NLP tasks and benchmarks by pre-training on a large corpus of text followed by ﬁne-tuning on a speciﬁc task. While typically task-agnostic in architecture, this method still requires task-speciﬁc ﬁne-tuning datasets of thousands or tens of thousands of examples. By contrast, humans can generally perform a new language task from only a few examples or from simple instructions – something which current NLP systems still largely struggle to do. Here we show that scaling up language models greatly improves task-agnostic, few-shot performance, sometimes even reaching competitiveness with prior state-of-the-art ﬁne- tuning approaches. Speciﬁcally, we train GPT-3, an autoregressive language model with 175 billion parameters, 10x more than any previous non-sparse language model, and test its performance in the few-shot setting. For all tasks, GPT-3 is applied without any gradient updates or ﬁne-tuning, with tasks and few-shot demonstrations speciﬁed purely via text interaction with the model. GPT-3 achieves strong performance on many NLP datasets, including translation, question-answering, and cloze tasks, as well as several tasks that require on-the-ﬂy reasoning or domain adaptation, such as unscrambling words, using a novel word in a sentence, or performing 3-digit arithmetic. At the same time, we also identify some datasets where GPT-3’s few-shot learning still struggles, as well as some datasets where GPT-3 faces methodological issues related to training on large web corpora. Finally, we ﬁnd that GPT-3 can generate samples of news articles which human evaluators have difﬁculty distinguishing from articles written by humans. We discuss broader societal impacts of this ﬁnding and of GPT-3 in general. ∗Equal contribution †Johns Hopkins University, OpenAI Author contributions listed at end of paper. arXiv:2005.14165v4 [cs.CL] 22 Jul 2020",
+    "problem": "现有NLP方法虽在架构上与任务无关，但仍需数千至数万条任务特定微调数据，而人类通常只需少量示例或简单指令即可完成新语言任务，当前NLP系统在这方面仍存在明显差距。",
+    "method": "训练参数量为1750亿的自回归语言模型GPT-3（比此前任何非稀疏语言模型多10倍），并在少样本设置下测试其性能；所有任务均不做梯度更新或微调，任务与少样本示例完全通过文本交互指定。",
+    "contributions": [
+      "证明扩大语言模型规模可大幅提升任务无关的少样本性能，有时甚至可与先前最先进的微调方法竞争。",
+      "训练了1750亿参数的自回归语言模型GPT-3，参数量为此前任何非稀疏语言模型的10倍。",
+      "在翻译、问答、完形填空以及需要即时推理或领域适应的任务上取得强劲表现，并发现GPT-3能生成人类评估者难以与人类撰写文章区分的新闻样本。"
+    ],
+    "results": [
+      "GPT-3参数量为1750亿，比此前任何非稀疏语言模型多10倍。",
+      "在翻译、问答、完形填空、单词重排、句子中使用新词、三位数算术等任务上表现强劲。",
+      "GPT-3生成的新闻文章样本让人类评估者难以与人类撰写的文章区分。"
+    ],
+    "limitations": [
+      "仍有一些数据集上GPT-3的少样本学习表现不佳。",
+      "另有一些数据集上GPT-3面临与大规模网络语料训练相关的方法论问题。"
+    ]
+  },
+  "8ce7b83971a14508ca711a27c875c9b6914c4f6767cf3150fb1ca6c07aa056d6": {
+    "source": "2010.11929v2.pdf",
+    "title": "AN IMAGE IS WORTH 16X16 WORDS: TRANSFORMERS FOR IMAGE RECOGNITION AT SCALE",
+    "abstract": "While the Transformer architecture has become the de-facto standard for natural language processing tasks, its applications to computer vision remain limited. In vision, attention is either applied in conjunction with convolutional networks, or used to replace certain components of convolutional networks while keeping their overall structure in place. We show that this reliance on CNNs is not necessary and a pure transformer applied directly to sequences of image patches can perform very well on image classiﬁcation tasks. When pre-trained on large amounts of data and transferred to multiple mid-sized or small image recognition benchmarks (ImageNet, CIFAR-100, VTAB, etc.), Vision Transformer (ViT) attains excellent results compared to state-of-the-art convolutional networks while requiring sub- stantially fewer computational resources to train.1 1 I NTRODUCTION Self-attention-based architectures, in particular Transformers (Vaswani et al., 2017), have become the model of choice in natural language processing (NLP). The dominant approach is to pre-train on a large text corpus and then ﬁne-tune on a smaller task-speciﬁc dataset (Devlin et al., 2019). Thanks to Transformers’ computational efﬁciency and scalability, it has become possible to train models of unprecedented size, with over 100B parameters (Brown et al., 2020; Lepikhin et al., 2020). With the models and datasets growing, there is still no sign of saturating performance. In computer vision, however, convolutional architectures remain dominant (LeCun et al., 1989; Krizhevsky et al., 2012; He et al., 2016). Inspired by NLP successes, multiple works try combining CNN-like architectures with self-attention (Wang et al., 2018; Carion et al., 2020), some replacing the convolutions entirely (Ramachandran et al., 2019; Wang et al., 2020a). The latter models, while theoretically efﬁcient, have not yet been scaled effectively on modern hardware accelerators due to the use of specialized attention patterns. Therefore, in large-scale image recognition, classic ResNet- like architectures are still state of the art (Mahajan et al., 2018; Xie et al., 2020; Kolesnikov et al., 2020). Inspired by the Transformer scaling successes in NLP, we experiment with applying a standard Transformer directly to images, with the fewest possible modiﬁcations. To do so, we split an image into patches and provide the sequence of linear embeddings of these patches as an input to a Trans- former. Image patches are treated the same way as tokens (words) in an NLP application. We train the model on image classiﬁcation in supervised fashion. When trained on mid-sized datasets such as ImageNet without strong regularization, these mod- els yield modest accuracies of a few percentage points below ResNets of comparable size. This seemingly discouraging outcome may be expected: Transformers lack some of the inductive biases 1Fine-tuning code and pre-trained models are available at https://github.com/ google-research/vision_transformer 1 arXiv:2010.11929v2 [cs.CV] 3 Jun 2021",
+    "problem": "视觉领域是否必须依赖卷积网络；能否将纯 Transformer 直接应用于图像分类任务。",
+    "method": "将图像切分为 patch，把 patch 的线性嵌入序列作为标准 Transformer 的输入，像 NLP 中的 token 一样处理，并以监督方式进行图像分类训练。",
+    "contributions": [
+      "证明对 CNN 的依赖并非必要，纯 Transformer 直接作用于图像 patch 序列即可在图像分类上表现良好。",
+      "提出 Vision Transformer (ViT)，在大规模数据上预训练后迁移到多个中小型图像识别基准。",
+      "与最先进卷积网络相比取得优异结果，同时训练所需计算资源显著更少。"
+    ],
+    "results": [
+      "在 ImageNet、CIFAR-100、VTAB 等基准上，ViT 相比最先进卷积网络取得优异结果，且训练计算资源显著更少。",
+      "在 ImageNet 等中型数据集上无强正则化训练时，准确率比同规模 ResNet 低几个百分点。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "f340f6ace31abf7d0730ef461404279f40d3c890e9cc2daeb7068b3304afdbd6": {
+    "source": "2101.03961v3.pdf",
+    "title": "Switch Transformers: Scaling to Trillion Parameter Models with Simple and Eﬃcient Sparsity",
+    "abstract": "In deep learning, models typically reuse the same parameters for all inputs. Mixture of Experts (MoE) models defy this and instead select diﬀerent parameters for each in- coming example. The result is a sparsely-activated model—with an outrageous number of parameters—but a constant computational cost. However, despite several notable suc- cesses of MoE, widespread adoption has been hindered by complexity, communication costs, and training instability. We address these with the introduction of the Switch Transformer. We simplify the MoE routing algorithm and design intuitive improved models with reduced communication and computational costs. Our proposed training techniques mitigate the instabilities, and we show large sparse models may be trained, for the ﬁrst time, with lower precision (bﬂoat16) formats. We design models based oﬀ T5-Base and T5-Large (Raﬀel et al., 2019) to obtain up to 7x increases in pre-training speed with the same computational resources. These improvements extend into multilingual settings where we measure gains over the mT5-Base version across all 101 languages. Finally, we advance the current scale of language models by pre-training up to trillion parameter models on the “Colossal Clean Crawled Corpus”, and achieve a 4x speedup over the T5-XXL model. 12",
+    "problem": "MoE 模型虽能以恒定计算成本实现稀疏激活的超大参数量，但其广泛应用受复杂度、通信成本和训练不稳定性阻碍。",
+    "method": "提出 Switch Transformer：简化 MoE 路由算法，设计降低通信与计算成本的改进模型，并提出缓解训练不稳定性的训练技术。",
+    "contributions": [
+      "简化了 MoE 路由算法，并设计出降低通信与计算成本的直观改进模型。",
+      "提出缓解训练不稳定性的训练技术，首次实现以更低精度（bfloat16）格式训练大型稀疏模型。",
+      "基于 T5-Base 和 T5-Large 设计模型，并将规模推进到万亿参数级别。"
+    ],
+    "results": [
+      "在相同计算资源下，预训练速度最高提升 7 倍。",
+      "在多语言设置中，相对 mT5-Base 在全部 101 种语言上均测得增益。",
+      "在 Colossal Clean Crawled Corpus 上预训练至万亿参数模型，相对 T5-XXL 实现 4 倍加速。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "6478b6e571a7d6fcd846d8ef77bfd60c285f1986abb8f475eedc43de403074f5": {
+    "source": "2103.00020v1.pdf",
+    "title": "Learning Transferable Visual Models From Natural Language Supervision",
+    "abstract": "State-of-the-art computer vision systems are trained to predict a ﬁxed set of predetermined object categories. This restricted form of super- vision limits their generality and usability since additional labeled data is needed to specify any other visual concept. Learning directly from raw text about images is a promising alternative which leverages a much broader source of supervision. We demonstrate that the simple pre-training task of predicting which caption goes with which im- age is an efﬁcient and scalable way to learn SOTA image representations from scratch on a dataset of 400 million (image, text) pairs collected from the internet. After pre-training, natural language is used to reference learned visual concepts (or describe new ones) enabling zero-shot transfer of the model to downstream tasks. We study the performance of this approach by benchmark- ing on over 30 different existing computer vi- sion datasets, spanning tasks such as OCR, ac- tion recognition in videos, geo-localization, and many types of ﬁne-grained object classiﬁcation. The model transfers non-trivially to most tasks and is often competitive with a fully supervised baseline without the need for any dataset spe- ciﬁc training. For instance, we match the ac- curacy of the original ResNet-50 on ImageNet zero-shot without needing to use any of the 1.28 million training examples it was trained on. We release our code and pre-trained model weights at https://github.com/OpenAI/CLIP.",
+    "problem": "现有计算机视觉系统被训练用于预测固定的预定义物体类别，这种受限的监督形式限制了模型的通用性和可用性，因为要指定其他视觉概念就需要额外的标注数据。",
+    "method": "利用从互联网收集的 4 亿个（图像，文本）对，通过预测哪段文本描述对应哪张图像的简单预训练任务，从零学习 SOTA 图像表示；预训练后用自然语言引用已学视觉概念或描述新概念，实现向 下游任务的零样本迁移。",
+    "contributions": [
+      "提出从原始文本中学习图像表示，利用更广泛的监督来源。",
+      "证明预测图像与文本配对是高效且可扩展的预训练任务，可在 4 亿（图像，文本）对上从零学习 SOTA 图像表示。",
+      "在超过 30 个现有计算机视觉数据集上基准测试，涵盖 OCR、视频动作识别、地理定位和多种细粒度物体分类等任务。"
+    ],
+    "results": [
+      "模型对大多数任务有非平凡的迁移效果，且常常无需任何数据集特定训练就能与全监督基线竞争。",
+      "在 ImageNet 零样本上匹配原始 ResNet-50 的准确率，且无需使用其训练所用的 128 万个训练样本。",
+      "在超过 30 个现有计算机视觉数据集上进行了基准测试。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "e9a0d3128767db616085dc0f4e6e455e672e89af823e8ed1282793682787395a": {
+    "source": "2106.09685v2.pdf",
+    "title": "LORA: LOW-RANK ADAPTATION OF LARGE LAN- GUAGE MODELS",
+    "abstract": "An important paradigm of natural language processing consists of large-scale pre- training on general domain data and adaptation to particular tasks or domains. As we pre-train larger models, full ﬁne-tuning, which retrains all model parameters, becomes less feasible. Using GPT-3 175B as an example – deploying indepen- dent instances of ﬁne-tuned models, each with 175B parameters, is prohibitively expensive. We propose Low-Rank Adaptation, or LoRA, which freezes the pre- trained model weights and injects trainable rank decomposition matrices into each layer of the Transformer architecture, greatly reducing the number of trainable pa- rameters for downstream tasks. Compared to GPT-3 175B ﬁne-tuned with Adam, LoRA can reduce the number of trainable parameters by 10,000 times and the GPU memory requirement by 3 times. LoRA performs on-par or better than ﬁne- tuning in model quality on RoBERTa, DeBERTa, GPT-2, and GPT-3, despite hav- ing fewer trainable parameters, a higher training throughput, and, unlike adapters, no additional inference latency . We also provide an empirical investigation into rank-deﬁciency in language model adaptation, which sheds light on the efﬁcacy of LoRA. We release a package that facilitates the integration of LoRA with PyTorch models and provide our implementations and model checkpoints for RoBERTa, DeBERTa, and GPT-2 athttps://github.com/microsoft/LoRA. 1 I NTRODUCTION Pretrained Weights 𝑊 ∈ ℝ𝑑×𝑑 x h 𝐵 = 0 𝐴 = 𝒩(0, 𝜎2) 𝑑 𝑟 Pretrained Weights 𝑊 ∈ ℝ𝑑×𝑑 x f(x) 𝑑 Figure 1: Our reparametriza- tion. We only trainA andB. Many applications in natural language processing rely on adapt- ing one large-scale, pre-trained language model to multiple down- stream applications. Such adaptation is usually done via ﬁne-tuning, which updates all the parameters of the pre-trained model. The ma- jor downside of ﬁne-tuning is that the new model contains as many parameters as in the original model. As larger models are trained every few months, this changes from a mere “inconvenience” for GPT-2 (Radford et al., b) or RoBERTa large (Liu et al., 2019) to a critical deployment challenge for GPT-3 (Brown et al., 2020) with 175 billion trainable parameters.1 Many sought to mitigate this by adapting only some parameters or learning external modules for new tasks. This way, we only need to store and load a small number of task-speciﬁc parameters in ad- dition to the pre-trained model for each task, greatly boosting the operational efﬁciency when deployed. However, existing techniques ∗Equal contribution. 0Compared to V1, this draft includes better baselines, experiments on GLUE, and more on adapter latency. 1While GPT-3 175B achieves non-trivial performance with few-shot learning, ﬁne-tuning boosts its perfor- mance signiﬁcantly as shown in Appendix A. 1 arXiv:2106.09685v2 [cs.CL] 16 Oct 2021",
+    "problem": "随着预训练模型规模增大，全量微调（重新训练所有模型参数）变得不再可行，例如部署多个独立的GPT-3 175B微调实例成本过高。",
+    "method": "提出Low-Rank Adaptation（LoRA），冻结预训练模型权重，并在Transformer架构的每一层注入可训练的秩分解矩阵，从而大幅减少下游任务的可训练参数量。",
+    "contributions": [
+      "提出LoRA方法，通过低秩分解矩阵实现参数高效的下游任务适配。",
+      "在RoBERTa、DeBERTa、GPT-2和GPT-3上验证LoRA模型质量与全量微调相当或更好。",
+      "发布与PyTorch模型集成的LoRA包，并提供RoBERTa、DeBERTa和GPT-2的实现与模型检查点。"
+    ],
+    "results": [
+      "相比用Adam微调的GPT-3 175B，LoRA将可训练参数量减少10,000倍，GPU内存需求减少3倍。",
+      "LoRA在RoBERTa、DeBERTa、GPT-2和GPT-3上模型质量与微调相当或更好，且训练吞吐量更高。",
+      "与adapters不同，LoRA不增加额外的推理延迟。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "ebae72ea0e8a5eb2ecbccdb985aec6cc1254a7c4d29e6d4de7866db1e66c4855": {
+    "source": "2107.03374v2.pdf",
+    "title": "Evaluating Large Language Models Trained on Code",
+    "abstract": "We introduce Codex, a GPT language model ﬁne- tuned on publicly available code from GitHub, and study its Python code-writing capabilities. A distinct production version of Codex powers GitHub Copilot. On HumanEval, a new evalua- tion set we release to measure functional correct- ness for synthesizing programs from docstrings, our model solves 28.8% of the problems, while GPT-3 solves 0% and GPT-J solves 11.4%. Fur- thermore, we ﬁnd that repeated sampling from the model is a surprisingly effective strategy for pro- ducing working solutions to difﬁcult prompts. Us- ing this method, we solve 70.2% of our problems with 100 samples per problem. Careful investiga- tion of our model reveals its limitations, including difﬁculty with docstrings describing long chains of operations and with binding operations to vari- ables. Finally, we discuss the potential broader impacts of deploying powerful code generation technologies, covering safety, security, and eco- nomics. *Equal contribution 1OpenAI, San Francisco, California, USA. 2Anthropic AI, San Francisco, California, USA. Work per- formed while at OpenAI. 3Zipline, South San Francisco, California, USA. Work per- formed while at OpenAI. Correspondence to: Mark Chen <mark@openai.com>, Jerry Tworek <jt@openai.com>, Heewoo Jun <hee- woo@openai.com>, Qiming Yuan <qiming@openai.com>.",
+    "problem": "研究在公开 GitHub 代码上微调的 GPT 语言模型（Codex）的 Python 代码编写能力，并衡量其从文档字符串合成程序的功能正确性。",
+    "method": "在公开可得的 GitHub 代码上微调 GPT 语言模型得到 Codex，并发布 HumanEval 评估集来测量从文档字符串合成程序的功能正确性；同时研究重复采样策略。",
+    "contributions": [
+      "提出 Codex，一个在公开 GitHub 代码上微调的 GPT 语言模型，并研究其 Python 代码编写能力。",
+      "发布 HumanEval 评估集，用于衡量从文档字符串合成程序的功能正确性。",
+      "发现重复采样是生成困难提示有效解的有效策略，并讨论代码生成技术在安全、安保和经济方面的潜在广泛影响。"
+    ],
+    "results": [
+      "在 HumanEval 上，Codex 解决 28.8% 的问题，GPT-3 解决 0%，GPT-J 解决 11.4%。",
+      "使用重复采样、每个问题 100 个样本时，解决 70.2% 的问题。"
+    ],
+    "limitations": [
+      "难以处理描述长操作链的文档字符串。",
+      "难以将操作绑定到变量。"
+    ]
+  },
+  "7d9f878c23b460e4566aa4ec9201b1abfb3b8faefb2b1356e411cb90fef72a12": {
+    "source": "2201.11903v6.pdf",
+    "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+    "abstract": "We explore how generating a chain of thought—a series of intermediate reasoning steps—signiﬁcantly improves the ability of large language models to perform complex reasoning. In particular, we show how such reasoning abilities emerge naturally in sufﬁciently large language models via a simple method called chain-of- thought prompting, where a few chain of thought demonstrations are provided as exemplars in prompting. Experiments on three large language models show that chain-of-thought prompting improves performance on a range of arithmetic, commonsense, and symbolic reasoning tasks. The empirical gains can be striking. For instance, prompting a PaLM 540B with just eight chain-of-thought exemplars achieves state-of-the-art accuracy on the GSM8K benchmark of math word problems, surpassing even ﬁnetuned GPT-3 with a veriﬁer. A: The cafeteria had 23 apples originally. They used 20 to make lunch. So they had 23 - 20 = 3. They bought 6 more apples, so they have 3 + 6 = 9. The answer is 9. Chain-of-Thought Prompting Q: Roger has 5 tennis balls. He buys 2 more cans of tennis balls. Each can has 3 tennis balls. How many tennis balls does he have now? A: The answer is 11. Q: The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have? A: The answer is 27. Standard Prompting Q: Roger has 5 tennis balls. He buys 2 more cans of tennis balls. Each can has 3 tennis balls. How many tennis balls does he have now? A: Roger started with 5 balls. 2 cans of 3 tennis balls each is 6 tennis balls. 5 + 6 = 11. The answer is 11. Q: The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have? Model Input Model Output Model Output Model Input Figure 1: Chain-of-thought prompting enables large language models to tackle complex arithmetic, commonsense, and symbolic reasoning tasks. Chain-of-thought reasoning processes are highlighted. 36th Conference on Neural Information Processing Systems (NeurIPS 2022). arXiv:2201.11903v6 [cs.CL] 10 Jan 2023",
+    "problem": "探索如何通过生成思维链（一系列中间推理步骤）显著提升大语言模型执行复杂推理的能力。",
+    "method": "提出一种名为思维链提示的简单方法，在提示中提供少量思维链示例作为示范，使这种推理能力在足够大的语言模型中自然涌现。",
+    "contributions": [
+      "提出思维链提示方法，通过在提示中提供少量思维链示例作为示范来激发大语言模型的推理能力。",
+      "在三个大语言模型上实验，证明思维链提示能提升算术、常识和符号推理任务的表现。",
+      "展示了经验收益可能非常显著，例如仅用八个思维链示例提示 PaLM 540B 即在 GSM8K 数学应用题基准上达到最先进准确率。"
+    ],
+    "results": [
+      "在三个大语言模型上的实验表明，思维链提示在一系列算术、常识和符号推理任务上提升了性能。",
+      "仅用八个思维链示例提示 PaLM 540B，就在 GSM8K 数学应用题基准上达到最先进准确率，甚至超过带验证器的微调 GPT-3。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "c1984bb50a5b90fddb895fdc3a0f72e5bc977148c9f63ef6040cbe7a3e1f0d98": {
+    "source": "2203.02155v1.pdf",
+    "title": "Training language models to follow instructions with human feedback",
+    "abstract": "Making language models bigger does not inherently make them better at following a user’s intent. For example, large language models can generate outputs that are untruthful, toxic, or simply not helpful to the user. In other words, these models are not aligned with their users. In this paper, we show an avenue for aligning language models with user intent on a wide range of tasks by ﬁne-tuning with human feedback. Starting with a set of labeler-written prompts and prompts submitted through the OpenAI API, we collect a dataset of labeler demonstrations of the desired model behavior, which we use to ﬁne-tune GPT-3 using supervised learning. We then collect a dataset of rankings of model outputs, which we use to further ﬁne-tune this supervised model using reinforcement learning from human feedback. We call the resulting models InstructGPT. In human evaluations on our prompt distribution, outputs from the 1.3B parameter InstructGPT model are preferred to outputs from the 175B GPT-3, despite having 100x fewer parameters. Moreover, InstructGPT models show improvements in truthfulness and reductions in toxic output generation while having minimal performance regressions on public NLP datasets. Even though InstructGPT still makes simple mistakes, our results show that ﬁne-tuning with human feedback is a promising direction for aligning language models with human intent.",
+    "problem": "让语言模型变得更大并不能使其更好地遵循用户意图，大语言模型可能生成不真实、有毒或对用户无益的输出，即模型与用户未对齐。",
+    "method": "使用人类反馈进行微调：先用标注者演示数据以监督学习微调 GPT-3，再用模型输出排序数据通过基于人类反馈的强化学习进一步微调，得到 InstructGPT 模型。",
+    "contributions": [
+      "提出通过人类反馈微调使语言模型在广泛任务上与用户意图对齐的途径。",
+      "构建了标注者演示数据集和模型输出排序数据集，并据此训练出 InstructGPT 模型。"
+    ],
+    "results": [
+      "在人类评估中，1.3B 参数的 InstructGPT 输出比 175B 的 GPT-3 输出更受偏好，尽管参数量少 100 倍。",
+      "InstructGPT 在真实性上有所提升，有毒输出生成减少，同时在公开 NLP 数据集上性能回退极小。",
+      "InstructGPT 仍会犯简单错误。"
+    ],
+    "limitations": [
+      "InstructGPT 仍会犯简单错误。"
+    ]
+  },
+  "ca7f9fda10b90fc05dd291a3accc85e9c1a4a860b99b31928dab03ed3fcb14e4": {
+    "source": "2205.14135v2.pdf",
+    "title": "FlashAttention: Fast and Memory-Eﬃcient Exact Attention with IO-Awareness",
+    "abstract": "Transformers are slow and memory-hungry on long sequences, since the time and memory complexity of self-attention are quadratic in sequence length. Approximate attention methods have attempted to address this problem by trading oﬀ model quality to reduce the compute complexity, but often do not achieve wall-clock speedup. We argue that a missing principle is making attention algorithmsIO- aware—accounting for reads and writes between levels of GPU memory. We proposeFlashAttention, an IO-aware exact attention algorithm that uses tiling to reduce the number of memory reads/writes between GPU high bandwidth memory (HBM) and GPU on-chip SRAM. We analyze the IO complexity of FlashAttention, showing that it requires fewer HBM accesses than standard attention, and is optimal for a range of SRAM sizes. We also extendFlashAttention to block-sparse attention, yielding an approximate attention algorithm that is faster than any existing approximate attention method. FlashAttention trains Transformers faster than existing baselines: 15% end-to-end wall-clock speedup on BERT-large (seq. length 512) compared to the MLPerf 1.1 training speed record, 3\u0002 speedup on GPT-2 (seq. length 1K), and 2.4\u0002 speedup on long-range arena (seq. length 1K-4K).FlashAttention and block-sparse FlashAttentionenable longer context in Transformers, yielding higher quality models (0.7 better perplexity on GPT-2 and 6.4 points of lift on long-document classiﬁcation) and entirely new capabilities: the ﬁrst Transformers to achieve better-than-chance performance on the Path-X challenge (seq. length 16K, 61.4% accuracy) and Path-256 (seq. length 64K, 63.1% accuracy).",
+    "problem": "Transformer 在长序列上速度慢且内存消耗大，因为自注意力的时间和内存复杂度随序列长度呈二次增长；近似注意力方法以牺牲模型质量为代价降低计算复杂度，但往往无法获得实际运行时间加速。",
+    "method": "提出 FlashAttention，一种 IO 感知的精确注意力算法，利用分块（tiling）减少 GPU 高带宽内存（HBM）与 GPU 片上 SRAM 之间的内存读写次数；分析其 IO 复杂度，并将其扩展到块稀疏注意力。",
+    "contributions": [
+      "提出 IO 感知的精确注意力算法 FlashAttention，通过分块减少 HBM 与片上 SRAM 之间的读写。",
+      "分析 FlashAttention 的 IO 复杂度，表明其 HBM 访问次数少于标准注意力，且在一系列 SRAM 大小下是最优的。",
+      "将 FlashAttention 扩展到块稀疏注意力，得到比任何现有近似注意力方法都更快的近似注意力算法。"
+    ],
+    "results": [
+      "在 BERT-large（序列长度 512）上相比 MLPerf 1.1 训练速度记录获得 15% 端到端实际运行时间加速。",
+      "在 GPT-2（序列长度 1K）上获得 3 倍加速，在 long-range arena（序列长度 1K-4K）上获得 2.4 倍加速。",
+      "在 GPT-2 上困惑度改善 0.7，长文档分类提升 6.4 分；在 Path-X（序列长度 16K）上达到 61.4% 准确率，在 Path-256（序列长度 64K）上达到 63.1% 准确率。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "f457f08102eb381f2300e1653bf4c82a9aa5dce0eb8dba8fe744ccc2500c3755": {
+    "source": "2206.07682v2.pdf",
+    "title": "Emergent Abilities of Large Language Models",
+    "abstract": "Scaling up language models has been shown to predictably improve performance and sample eﬃciency on a wide range of downstream tasks. This paper instead discusses an unpredictable phenomenon that we refer to asemergent abilitiesof large language models. We consider an ability to be emergent if it is not present in smaller models but is present in larger models. Thus, emergent abilities cannot be predicted simply by extrapolating the performance of smaller models. The existence of such emergence raises the question of whether additional scaling could potentially further expand the range of capabilities of language models.",
+    "problem": "论文讨论大语言模型中一种不可预测的现象，即“涌现能力”：某些能力在小模型中不存在，但在大模型中存在，因此无法通过外推小模型性能来预测。",
+    "method": "摘要未提及具体方法或技术路线，仅给出涌现能力的定义性判据：能力若在小模型中不存在而在较大模型中存在，即为涌现。",
+    "contributions": [
+      "提出并讨论了大型语言模型的“涌现能力”这一不可预测现象。",
+      "给出了涌现能力的判定标准：小模型中不存在、较大模型中存在。",
+      "指出涌现能力无法仅通过外推较小模型的性能来预测。"
+    ],
+    "results": [
+      "定性结论：扩大语言模型规模已被证明能可预测地提升广泛下游任务的性能与样本效率。",
+      "定性结论：涌现能力的存在引发了一个问题，即进一步扩展规模是否可能进一步拓展语言模型的能力范围。"
+    ],
+    "limitations": [
+      "摘要未提及具体实验、模型或数据。",
+      "摘要未提及对涌现能力成因的解释或验证方法。"
+    ]
+  },
+  "82d5b9634b3d2601b3eb494dcc9e2189132f5d6e479233b91c7ce411dbdfcfa4": {
+    "source": "2210.02414v2.pdf",
+    "title": "GLM-130B: AN OPEN BILINGUAL PRE-TRAINED",
+    "abstract": "We introduce GLM-130B, a bilingual (English and Chinese) pre-trained language model with 130 billion parameters. It is an attempt to open-source a 100B-scale model at least as good as GPT-3 (davinci) and unveil how models of such a scale can be successfully pre-trained. Over the course of this effort, we face numer- ous unexpected technical and engineering challenges, particularly on loss spikes and divergence. In this paper, we introduce the training process of GLM-130B including its design choices, training strategies for both efficiency and stabil- ity, and engineering efforts. The resultant GLM-130B model offers significant outperformance over GPT-3 175B (davinci) on a wide range of popular English benchmarks while the performance advantage is not observed in OPT-175B and BLOOM-176B. It also consistently and significantly outperforms ERNIE TITAN 3.0 260B—the largest Chinese language model—across related benchmarks. Fi- nally, we leverage a unique scaling property of GLM-130B to reach INT4 quanti- zation without post training, with almost no performance loss, making it the first among 100B-scale models and more importantly, allowing its effective inference on 4 ×RTX 3090 (24G) or 8 ×RTX 2080 Ti (11G) GPUs, the most affordable GPUs required for using 100B-scale models. The GLM-130B model weights are publicly accessible and its code, training logs, related toolkit, and lessons learned are open-sourced athttps://github.com/THUDM/GLM-130B/. 1 I NTRODUCTION Large language models (LLMs), particularly those with over 100 billion (100B) parameters (Brown et al., 2020; Thoppilan et al., 2022; Rae et al., 2021; Chowdhery et al., 2022; Wang et al., 2021), have presented attractive scaling laws (Wei et al., 2022b), where emergent zero-shot and few-shot capabilities suddenly arose. Among them, GPT-3 (Brown et al., 2020) with 175B parameters pi- oneers the study of 100B-scale LLMs by strikingly generating better performance with 32 labeled examples than the fully-supervised BERT-Large model on a variety of benchmarks. However, both GPT-3 (and many other closed-sourced 100B-scale ones)—the model itself—and how it can be trained, have been thus far intransparent to the public. It is of critical value to train a high-quality LLM of such scale with both the model and training process shared with everyone. We thus aim to pre-train an open and highly-accurate 100B-scale model with ethical concerns in mind. Over the course of our attempt, we have come to realize that pre-training a dense LLM at such a scale raises numerous unexpected technical and engineering challenges compared to training 10B-scale models, in terms of pre-training efficiency, stability, and convergence. Similar difficulties have also been concurrently observed in training OPT-175B (Zhang et al., 2022) and BLOOM- 176B (Scao et al., 2022), further demonstrating the significance of GPT-3 as a pioneer study. *The two lead authors AZ and XL contributed equally ({zengaohan,shawliu9}@gmail.com) †Work partially done when AZ, XL, and ZD interned at Zhipu.AI. ‡Team leads: YD and JT. Corresponding author: JT (jietang@tsinghua.edu.cn) For detailed author contributions, please refer to Appendix E. 1 arXiv:2210.02414v2 [cs.CL] 25 Oct 2023",
+    "problem": "论文旨在开源一个100B规模的双语（中英文）预训练语言模型，使其至少与GPT-3（davinci）相当，并公开这类规模模型的成功预训练方法。",
+    "method": "论文介绍了GLM-130B的预训练过程，包括设计选择、兼顾效率与稳定性的训练策略以及工程实现，重点应对损失尖峰和发散等技术挑战。",
+    "contributions": [
+      "开源了130B参数的中英文双语预训练语言模型GLM-130B，并公开模型权重、代码、训练日志、相关工具包与经验教训。",
+      "公开了100B规模模型的预训练过程，包括设计选择、效率与稳定性训练策略及工程实现。",
+      "利用GLM-130B独特的缩放特性实现无需后训练的INT4量化，几乎无性能损失。"
+    ],
+    "results": [
+      "在广泛的流行英文基准上显著优于GPT-3 175B（davinci），而OPT-175B和BLOOM-176B未表现出该优势。",
+      "在相关基准上持续且显著优于最大的中文语言模型ERNIE TITAN 3.0 260B。",
+      "实现INT4量化且几乎无性能损失，可在4×RTX 3090（24G）或8×RTX 2080 Ti（11G）GPU上进行有效推理。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "8033c3e611aaa120cb7294085ebd6ee297ffae9ec02393b1c4f1593d7e6ee065": {
+    "source": "2211.05100v4.pdf",
+    "title": "BLOOM: A 176B-Parameter Open-Access Multilingual Language Model",
+    "abstract": "BLOOM: A 176B-Parameter Open-Access Multilingual Language Model BigScience Workshop∗ Major Contributors Teven Le Scao, Angela Fan, Christopher Akiki, Ellie Pavlick, Suzana Ili´ c, Daniel Hesslow, Roman Castagné, Alexandra Sasha Luccioni, Fran¸ cois Yvon, Matthias Gallé, Jonathan Tow, Alexander M. Rush, Stella Biderman, Albert Webson, Pawan Sasanka Ammanamanchi, Thomas Wang, Benoˆ ıt Sagot, Niklas Muennighoff, Albert Villanova del Moral, Olatunji Ruwase, Rachel Bawden, Stas Bekman, Angelina McMillan-Major, Thomas Wolf, Iz Beltagy, Huu Nguyen, Lucile Saulnier, Samson Tan, Pedro Ortiz Suarez, Victor Sanh, Hugo Lauren¸ con, Yacine Jernite, Julien Launay, Margaret Mitchell, Colin Raffel Dataset Aaron Gokaslan, Adi Simhi, Aitor Soroa, Albert Villanova del Moral, Alexandra Sasha Luccioni, Alham Fikri Aji, Amit Alfassy, Angelina McMillan-Major, Anna Rogers, Ariel Kreisberg Nitzav, Canwen Xu, Chenghao Mou, Chris Emezue, Christopher Akiki, Christopher Klamm, Colin Leong, Colin Raffel, Daniel van Strien, David Ifeoluwa Adelani, Dragomir Radev, Eduardo González Pon- ferrada, Efrat Levkovizh, Ethan Kim, Eyal Bar Natan, Francesco De Toni, Gérard Dupont, Germán Kruszewski, Giada Pistilli, Hady Elsahar, Hamza Benyamina, Hieu Tran, Hugo Lauren¸ con, Huu Nguyen, Ian Yu, Idris Abdulmumin, Isaac Johnson, Itziar Gonzalez-Dios, Javier de la Rosa, Jenny Chim, Jesse Dodge, Jian Zhu, Jonathan Chang, J¨ org Frohberg, Joseph Tobing, Joydeep Bhattachar- jee, KhalidAlmubarak, KimboChen, KyleLo, LeandroVonWerra, LeonWeber, LongPhan, Loubna Ben allal, Lucile Saulnier, Ludovic Tanguy, Manan Dey, Manuel Romero Mu˜ noz, Maraim Masoud, Margaret Mitchell, María Grandury, MarioˇSaˇ sko, Max Huang, Maximin Coavoux, Mayank Singh, Mike Tian-Jian Jiang, Minh Chien Vu, Mohammad A. Jauhar, Mustafa Ghaleb, Nishant Subramani, Nora Kassner, Nurulaqilla Khamis, Olivier Nguyen, Omar Espejel, Ona de Gibert, Paulo Villegas, Pawan Sasanka Ammanamanchi, Pedro Ortiz Suarez, Peter Henderson, Pierre Colombo, Priscilla Amuok, Quentin Lhoest, Rheza Harliman, Rishi Bommasani, Roberto Luis López, Roman Castagné, Rui Ribeiro, Salomey Osei, Sampo Pyysalo, Samson Tan, Sebastian Nagel, Shamik Bose, Shamsud- deen Hassan Muhammad, Shanya Sharma, Shayne Longpre, Somaieh Nikpoor, Stanislav Silberberg, Stella Biderman, Suhas Pai, Suzana Ili´ c, Sydney Zink, Teven Le Scao, Thomas Wang, Tiago Timponi Torrent, Timo Schick, Tristan Thrush, Valentin Danchev, Vassilina Nikoulina, Veronika Laippala, Violette Lepercq, Vrinda Prabhu, Yacine Jernite, Zaid Alyafeai, Zeerak Talat Tokenization Arun Raja, Benjamin Heinzerling, Benoˆ ıt Sagot, Chenglei Si, Colin Raffel, Davut Emre Ta¸ sar, Eliz- abeth Salesky, Lucile Saulnier, Manan Dey, Matthias Gallé, Pedro Ortiz Suarez, Roman Castagné, Sabrina J. Mielke, Samson Tan, Teven Le Scao, Thomas Wang, Wilson Y. Lee, Zaid Alyafeai Prompt Engineering Abheesht Sharma, Albert Webson, Alexander M. Rush, Alham Fikri Aji, Andrea Santilli, Antoine Chaffin, Arnaud Stiegler, Arun Raja, Canwen Xu, Colin Raffel, Debajyoti Datta, Dragomir Radev, Eliza Szczechla, Gunjan Chhablani, Han Wang, Harshit Pandey, Hendrik Strobelt, Jason Alan Fries, Jonathan Chang, Jos Rozen, Khalid Almubarak, Leo Gao, Lintang Sutawika, M Saiful Bari, Maged S. Al-shaibani, Manan Dey, Matteo Manica, Mike Tian-Jian Jiang, Nihal Nayak, Niklas Muennighoff, Rachel Bawden, Ryan Teehan, Samuel Albanie, Shanya Sharma, Sheng Shen, Srulik Ben-David, Stella Biderman, Stephen H. Bach, Taewoon Kim, Tali Bers, Teven Le Scao, Thibault Fevry, Thomas Wang, Thomas Wolf, Trishala Neeraj, Urmish Thakker, Victor Sanh, Vikas Raunak, ∗. Please direct correspondence to bigscience-contact@googlegroups.com. A list of contributions is available in Section 6. arXiv:2211.05100v4 [cs.CL] 27 Jun 2023",
+    "problem": "摘要未提及",
+    "method": "摘要未提及",
+    "contributions": [],
+    "results": [],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "6337bde031b2f237547a977b022f831169a7e05b4d9047f29501166d83594566": {
+    "source": "2212.04356v1.pdf",
+    "title": "Robust Speech Recognition via Large-Scale Weak Supervision",
+    "abstract": "We study the capabilities of speech processing systems trained simply to predict large amounts of transcripts of audio on the internet. When scaled to 680,000 hours of multilingual and multitask supervision, the resulting models generalize well to standard benchmarks and are often competitive with prior fully supervised results but in a zero- shot transfer setting without the need for any ﬁne- tuning. When compared to humans, the models approach their accuracy and robustness. We are releasing models and inference code to serve as a foundation for further work on robust speech processing.",
+    "problem": "研究仅通过预测互联网上大量音频转录文本而训练出的语音处理系统具备怎样的能力。",
+    "method": "在680,000小时多语言、多任务监督数据上扩展训练，使模型以零样本迁移方式泛化到标准基准，无需任何微调。",
+    "contributions": [
+      "将训练规模扩展至680,000小时多语言多任务监督数据。",
+      "模型在零样本迁移设置下泛化到标准基准，常与先前全监督结果相当。",
+      "发布模型与推理代码，作为稳健语音处理后续工作的基础。"
+    ],
+    "results": [
+      "训练规模为680,000小时多语言多任务监督数据。",
+      "模型在标准基准上泛化良好，常与先前全监督结果相当，且无需微调。",
+      "与人类相比，模型接近其准确性和稳健性。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "c33a66dadca2388d7b172d6293b00dc32b71110c6f38fafe0d41112e61be7774": {
+    "source": "2303.08774v6.pdf",
+    "title": "GPT-4 Technical Report",
+    "abstract": "We report the development of GPT-4, a large-scale, multimodal model which can accept image and text inputs and produce text outputs. While less capable than humans in many real-world scenarios, GPT-4 exhibits human-level performance on various professional and academic benchmarks, including passing a simulated bar exam with a score around the top 10% of test takers. GPT-4 is a Transformer- based model pre-trained to predict the next token in a document. The post-training alignment process results in improved performance on measures of factuality and adherence to desired behavior. A core component of this project was developing infrastructure and optimization methods that behave predictably across a wide range of scales. This allowed us to accurately predict some aspects of GPT-4’s performance based on models trained with no more than 1/1,000th the compute of GPT-4.",
+    "problem": "报告 GPT-4 这一大规模多模态模型的开发，该模型可接受图像和文本输入并产生文本输出。",
+    "method": "GPT-4 是基于 Transformer 的模型，预训练目标是预测文档中的下一个 token；后训练对齐过程提升了事实性和遵循期望行为方面的表现；项目核心还包括开发在广泛规模范围内表现可预测的基础设施和优化方法。",
+    "contributions": [
+      "开发了可接受图像和文本输入并产生文本输出的 GPT-4 大规模多模态模型。",
+      "通过后训练对齐过程提升了模型在事实性和遵循期望行为方面的表现。",
+      "开发了在广泛规模范围内表现可预测的基础设施和优化方法，从而能基于算力不超过 GPT-4 的 1/1,000th 的模型准确预测 GPT-4 的部分性能。"
+    ],
+    "results": [
+      "GPT-4 在多项专业和学术基准上表现出人类水平的表现，包括以约处于考生前 10% 的分数通过模拟律师资格考试。",
+      "在许多真实世界场景中，GPT-4 的能力不如人类。",
+      "基于算力不超过 GPT-4 的 1/1,000th 的模型，能够准确预测 GPT-4 的部分性能。"
+    ],
+    "limitations": [
+      "在许多真实世界场景中，GPT-4 的能力不如人类。"
+    ]
+  },
+  "dc8bace378a282ea78caa9b5959306202fbfa3b8cedaf8a66541a9af18f4d3bf": {
+    "source": "2304.08485v2.pdf",
+    "title": "Visual Instruction Tuning",
+    "abstract": "Instruction tuning large language models (LLMs) using machine-generated instruction-following data has been shown to improve zero-shot capabilities on new tasks, but the idea is less explored in the multimodal field. We present the first attempt to use language-only GPT-4 to generate multimodal language-image instruction-following data. By instruction tuning on such generated data, we in- troduce LLaV A:Large Language and Vision Assistant, an end-to-end trained large multimodal model that connects a vision encoder and an LLM for general- purpose visual and language understanding. To facilitate future research on visual instruction following, we construct two evaluation benchmarks with diverse and challenging application-oriented tasks. Our experiments show that LLaV A demon- strates impressive multimodal chat abilities, sometimes exhibiting the behaviors of multimodal GPT-4 on unseen images/instructions, and yields a 85.1% rela- tive score compared with GPT-4 on a synthetic multimodal instruction-following dataset. When fine-tuned on Science QA, the synergy of LLaV A and GPT-4 achieves a new state-of-the-art accuracy of 92.53%. We make GPT-4 generated visual instruction tuning data, our model, and code publicly available.",
+    "problem": "多模态领域中，使用机器生成指令跟随数据进行指令微调的研究较少；论文旨在探索视觉指令跟随。",
+    "method": "首次尝试用仅语言的 GPT-4 生成多模态语言-图像指令跟随数据，并通过对这些数据做指令微调，提出端到端训练的大型多模态模型 LLaVA，连接视觉编码器与 LLM。",
+    "contributions": [
+      "首次使用仅语言的 GPT-4 生成多模态语言-图像指令跟随数据。",
+      "提出 LLaVA，一个连接视觉编码器与 LLM 的端到端训练大型多模态模型。",
+      "构建两个包含多样且具挑战性应用型任务的评估基准，并公开数据、模型和代码。"
+    ],
+    "results": [
+      "LLaVA 展现出令人印象深刻的多模态聊天能力，在未见图像/指令上有时表现出多模态 GPT-4 的行为。",
+      "在合成的多模态指令跟随数据集上，相比 GPT-4 取得 85.1% 的相对分数。",
+      "在 Science QA 上微调后，LLaVA 与 GPT-4 协同达到 92.53% 的新最先进准确率。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "57d18c40bdbb4bc1ab69c078a304f97e31657b4f543c408d8a5520e672a3fab0": {
+    "source": "2305.13048v2.pdf",
+    "title": "RWKV: Reinventing RNNs for the Transformer Era",
+    "abstract": "Transformers have revolutionized almost all natural language processing (NLP) tasks but suffer from memory and computational com- plexity that scales quadratically with sequence length. In contrast, recurrent neural networks (RNNs) exhibit linear scaling in memory and computational requirements but struggle to match the same performance as Transformers due to limitations in parallelization and scala- bility. We propose a novel model architecture, Receptance Weighted Key Value (RWKV), that combines the efficient parallelizable training of transformers with the efficient inference of RNNs. Our approach leverages a linear attention mech- anism and allows us to formulate the model as either a Transformer or an RNN, thus paralleliz- ing computations during training and maintains constant computational and memory complex- ity during inference. We scale our models as large as 14 billion parameters, by far the largest dense RNN ever trained, and find RWKV per- forms on par with similarly sized Transformers, suggesting future work can leverage this archi- tecture to create more efficient models. This work presents a significant step towards rec- onciling trade-offs between computational ef- ficiency and model performance in sequence processing tasks. 1",
+    "problem": "Transformer 在 NLP 任务中表现优异，但其内存和计算复杂度随序列长度呈二次增长；RNN 虽具有线性复杂度，却因并行化和可扩展性受限而难以达到 Transformer 的性能。",
+    "method": "提出 Receptance Weighted Key Value（RWKV）架构，利用线性注意力机制，使模型既可表述为 Transformer 也可表述为 RNN，从而在训练时并行计算、在推理时保持恒定的计算与内存复杂度。",
+    "contributions": [
+      "提出 RWKV 模型架构，结合 Transformer 的高效可并行训练与 RNN 的高效推理。",
+      "将模型规模扩展到 140 亿参数，称其为迄今训练过的最大的稠密 RNN。",
+      "在同等规模下 RWKV 性能与 Transformer 相当，为兼顾计算效率与模型性能提供新路径。"
+    ],
+    "results": [
+      "模型规模最大扩展到 140 亿参数。",
+      "RWKV 性能与同等规模的 Transformer 相当。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "33a4e757c19d6ea8d3cca8958fce8fe405e290272e135c99ee66065c775d5bd1": {
+    "source": "2305.14314v1.pdf",
+    "title": "QLORA: Efficient Finetuning of Quantized LLMs",
+    "abstract": "We present QL ORA, an efficient finetuning approach that reduces memory us- age enough to finetune a 65B parameter model on a single 48GB GPU while preserving full 16-bit finetuning task performance. QL ORA backpropagates gradi- ents through a frozen, 4-bit quantized pretrained language model into Low Rank Adapters (LoRA). Our best model family, which we name Guanaco, outperforms all previous openly released models on the Vicuna benchmark, reaching 99.3% of the performance level of ChatGPT while only requiring 24 hours of finetuning on a single GPU. QL ORA introduces a number of innovations to save memory without sacrificing performance: (a) 4-bit NormalFloat (NF4), a new data type that is information theoretically optimal for normally distributed weights (b) Double Quantization to reduce the average memory footprint by quantizing the quantization constants, and (c) Paged Optimizers to manage memory spikes. We use QL ORA to finetune more than 1,000 models, providing a detailed analysis of instruction following and chatbot performance across 8 instruction datasets, multiple model types (LLaMA, T5), and model scales that would be infeasible to run with regular finetuning (e.g. 33B and 65B parameter models). Our results show that QLoRA finetuning on a small high-quality dataset leads to state-of-the-art results, even when using smaller models than the previous SoTA. We provide a detailed analysis of chatbot performance based on both human and GPT-4 evaluations showing that GPT-4 evaluations are a cheap and reasonable alternative to human evaluation. Fur- thermore, we find that current chatbot benchmarks are not trustworthy to accurately evaluate the performance levels of chatbots. A lemon-picked analysis demonstrates where Guanaco fails compared to ChatGPT. We release all of our models and code, including CUDA kernels for 4-bit training.2",
+    "problem": "如何在保持完整 16-bit 微调任务性能的前提下，大幅降低大语言模型微调的内存占用，使得在单张 48GB GPU 上微调 65B 参数模型成为可能。",
+    "method": "QLORA 通过冻结的 4-bit 量化预训练语言模型将梯度反向传播到低秩适配器（LoRA）中；并引入 4-bit NormalFloat（NF4）、双重量化（Double Quantization）和分页优化器（Paged Optimizers）来节省内存而不牺牲性能。",
+    "contributions": [
+      "提出 QLORA 高效微调方法，可在单张 48GB GPU 上微调 65B 参数模型并保持完整 16-bit 微调任务性能。",
+      "引入 4-bit NormalFloat（NF4）、双重量化与分页优化器三项创新以在不牺牲性能的情况下节省内存。",
+      "发布 Guanaco 模型家族及全部模型与代码（包括 4-bit 训练的 CUDA 内核）。"
+    ],
+    "results": [
+      "Guanaco 在 Vicuna 基准上超过所有此前公开释放的模型，达到 ChatGPT 性能水平的 99.3%，且仅需单 GPU 24 小时微调。",
+      "使用 QLORA 微调了超过 1,000 个模型，覆盖 8 个指令数据集、多种模型类型（LLaMA、T5）以及常规微调难以运行的模型规模（如 33B 和 65B）。",
+      "结果表明在小规模高质量数据集上进行 QLoRA 微调可取得 state-of-the-art 结果，即使使用比此前 SoTA 更小的模型；GPT-4 评估是人工评估的廉价合理替代，且当前聊天机器人基准不可信。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "92cb3a2b71362acda98a789b03d88688fd33cf5fcf13f81d2b1de30ee7d3b67a": {
+    "source": "2305.18290v3.pdf",
+    "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
+    "abstract": "While large-scale unsupervised language models (LMs) learn broad world knowl- edge and some reasoning skills, achieving precise control of their behavior is difficult due to the completely unsupervised nature of their training. Existing methods for gaining such steerability collect human labels of the relative quality of model generations and fine-tune the unsupervised LM to align with these prefer- ences, often with reinforcement learning from human feedback (RLHF). However, RLHF is a complex and often unstable procedure, first fitting a reward model that reflects the human preferences, and then fine-tuning the large unsupervised LM using reinforcement learning to maximize this estimated reward without drifting too far from the original model. In this paper we introduce a new parameterization of the reward model in RLHF that enables extraction of the corresponding optimal policy in closed form, allowing us to solve the standard RLHF problem with only a simple classification loss. The resulting algorithm, which we call Direct Prefer- ence Optimization (DPO), is stable, performant, and computationally lightweight, eliminating the need for sampling from the LM during fine-tuning or performing significant hyperparameter tuning. Our experiments show that DPO can fine-tune LMs to align with human preferences as well as or better than existing methods. Notably, fine-tuning with DPO exceeds PPO-based RLHF in ability to control sen- timent of generations, and matches or improves response quality in summarization and single-turn dialogue while being substantially simpler to implement and train.",
+    "problem": "大型无监督语言模型难以精确控制其行为，现有通过人类偏好标签微调（常采用 RLHF）的方法复杂且不稳定。",
+    "method": "提出 RLHF 中奖励模型的新参数化，可闭式提取对应最优策略，从而仅用简单分类损失求解标准 RLHF 问题，得到 Direct Preference Optimization (DPO) 算法。",
+    "contributions": [
+      "引入奖励模型的新参数化，使最优策略可闭式提取，仅用简单分类损失即可求解标准 RLHF 问题。",
+      "提出 DPO 算法，稳定、性能好、计算轻量，微调时无需从 LM 采样，也无需大量超参数调优。",
+      "实验表明 DPO 能使 LM 与人类偏好对齐的效果达到或优于现有方法。"
+    ],
+    "results": [
+      "DPO 在控制生成情感方面超过基于 PPO 的 RLHF。",
+      "DPO 在摘要和单轮对话中匹配或提升回复质量，同时实现和训练显著更简单。",
+      "摘要未提及具体数字。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "1df284ce95f783002074bfe8f21d47c646b396ceb1736ea3ec0ea212fc070d91": {
+    "source": "2307.09288v2.pdf",
+    "title": "Llama 2: Open Foundation and Fine-Tuned Chat Models",
+    "abstract": "In this work, we develop and release Llama 2, a collection of pretrained and fine-tuned large language models (LLMs) ranging in scale from 7 billion to 70 billion parameters. Our fine-tuned LLMs, calledLlama 2-Chat, are optimized for dialogue use cases. Our models outperform open-source chat models on most benchmarks we tested, and based on our human evaluations for helpfulness and safety, may be a suitable substitute for closed- source models. We provide a detailed description of our approach to fine-tuning and safety improvements ofLlama 2-Chat in order to enable the community to build on our work and contribute to the responsible development of LLMs. ∗Equal contribution, corresponding authors: {tscialom, htouvron}@meta.com †Second author Contributions for all the authors can be found in Section A.1. arXiv:2307.09288v2 [cs.CL] 19 Jul 2023",
+    "problem": "开发并发布从 70 亿到 700 亿参数规模的预训练与微调大语言模型，并针对对话场景优化微调模型。",
+    "method": "构建 Llama 2 系列预训练与微调大语言模型，其中微调模型 Llama 2-Chat 针对对话用例优化，并详细描述其微调与安全改进方法。",
+    "contributions": [
+      "开发并发布参数规模从 70 亿到 700 亿的 Llama 2 预训练与微调大语言模型集合。",
+      "推出针对对话用例优化的微调模型 Llama 2-Chat。",
+      "详细描述 Llama 2-Chat 的微调与安全改进方法，以便社区在此基础上继续工作并促进大语言模型负责任发展。"
+    ],
+    "results": [
+      "在测试的大多数基准上，模型优于开源对话模型。",
+      "基于对有用性和安全性的人工评估，模型可能适合替代闭源模型。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "dfbac4e7035344b305c947481f2e7e8a02f7a24a563917eb6e47f6591d14c5ae": {
+    "source": "2310.06825v1.pdf",
+    "title": "Mistral 7B",
+    "abstract": "We introduce Mistral 7B, a 7–billion-parameter language model engineered for superior performance and efficiency. Mistral 7B outperforms the best open 13B model (Llama 2) across all evaluated benchmarks, and the best released 34B model (Llama 1) in reasoning, mathematics, and code generation. Our model leverages grouped-query attention (GQA) for faster inference, coupled with sliding window attention (SW A) to effectively handle sequences of arbitrary length with a reduced inference cost. We also provide a model fine-tuned to follow instructions, Mistral 7B – Instruct, that surpasses Llama 2 13B – chat model both on human and automated benchmarks. Our models are released under the Apache 2.0 license. Code: https://github.com/mistralai/mistral-src Webpage: https://mistral.ai/news/announcing-mistral-7b/",
+    "problem": "构建一个性能与效率俱佳的 70 亿参数语言模型。",
+    "method": "采用分组查询注意力（GQA）加快推理，并结合滑动窗口注意力（SWA）以降低推理成本处理任意长度序列；另提供指令微调版本 Mistral 7B – Instruct。",
+    "contributions": [
+      "提出 Mistral 7B，一个 70 亿参数语言模型。",
+      "在所有评估基准上超越最佳开源 13B 模型（Llama 2），在推理、数学和代码生成上超越最佳已发布 34B 模型（Llama 1）。",
+      "提供指令微调模型 Mistral 7B – Instruct，在人工和自动基准上超越 Llama 2 13B – chat 模型。"
+    ],
+    "results": [
+      "Mistral 7B 在所有评估基准上超越最佳开源 13B 模型（Llama 2）。",
+      "在推理、数学和代码生成上超越最佳已发布 34B 模型（Llama 1）。",
+      "Mistral 7B – Instruct 在人工和自动基准上超越 Llama 2 13B – chat 模型。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "8bc106e62eeb6f6f15328e8af107df8eb66ce7ddc3ba694a2ef8ea743f829f0f": {
+    "source": "2406.14491v2.pdf",
+    "title": "Instruction Pre-Training: Language Models are Supervised Multitask Learners",
+    "abstract": "Unsupervised multitask pre-training has been the critical method behind the recent success of language models (LMs). However, super- vised multitask learning still holds significant promise, as scaling it in the post-training stage trends towards better generalization. In this paper, we explore supervised multitask pre- training by proposing Instruction Pre-Training, a framework that scalably augments massive raw corpora with instruction-response pairs to pre-train LMs. The instruction-response pairs are generated by an efficient instruc- tion synthesizer built on open-source mod- els. In our experiments, we synthesize 200M instruction-response pairs covering 40+ task categories to verify the effectiveness of In- struction Pre-Training. In pre-training from scratch, Instruction Pre-Training not only con- sistently enhances pre-trained base models but also benefits more from further instruc- tion tuning. In continual pre-training, Instruc- tion Pre-Training enables Llama3-8B to be comparable to or even outperform Llama3- 70B. Our model, code, and data are available at https://github.com/microsoft/LMOps.",
+    "problem": "论文探索如何通过监督多任务预训练来提升语言模型，提出指令预训练框架，以可扩展的方式用指令-响应对增强大规模原始语料。",
+    "method": "提出 Instruction Pre-Training 框架，利用基于开源模型构建的高效指令合成器生成指令-响应对，将大规模原始语料扩充为指令-响应对后用于预训练语言模型。",
+    "contributions": [
+      "提出 Instruction Pre-Training 框架，可扩展地用指令-响应对增强大规模原始语料以预训练语言模型。",
+      "使用基于开源模型的高效指令合成器生成指令-响应对。",
+      "合成 200M 指令-响应对、覆盖 40+ 任务类别以验证该方法的有效性。"
+    ],
+    "results": [
+      "合成 200M 指令-响应对，覆盖 40+ 任务类别。",
+      "从头预训练时，Instruction Pre-Training 持续增强预训练基座模型，并从后续指令微调中获益更多。",
+      "在持续预训练中，Instruction Pre-Training 使 Llama3-8B 达到与 Llama3-70B 相当甚至更优的表现。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "481f1599468f95a07d05e97fafe55bbe786dc1624c6f881bcb4c7d14c933d083": {
+    "source": "2407.21783v3.pdf",
+    "title": "The Llama 3 Herd of Models",
+    "abstract": "The Llama 3 Herd of Models Llama Team, AI @ Meta1 1A detailed contributor list can be found in the appendix of this paper. Modern artificial intelligence (AI) systems are powered by foundation models. This paper presents a new set of foundation models, called Llama 3. It is a herd of language models that natively support multilinguality, coding, reasoning, and tool usage. Our largest model is a dense Transformer with 405B parameters and a context window of up to 128K tokens. This paper presents an extensive empirical evaluation of Llama 3. We find that Llama 3 delivers comparable quality to leading language models such as GPT-4 on a plethora of tasks. We publicly release Llama 3, including pre-trained and post-trained versions of the 405B parameter language model and our Llama Guard 3 model for input and output safety. The paper also presents the results of experiments in which we integrate image, video, and speech capabilities into Llama 3 via a compositional approach. We observe this approach performs competitively with the state-of-the-art on image, video, and speech recognition tasks. The resulting models are not yet being broadly released as they are still under development. Date: July 23, 2024 Website: https://llama.meta.com/",
+    "problem": "论文提出一套名为 Llama 3 的基础模型，目标是构建原生支持多语言、编程、推理和工具使用的语言模型，并对其进行广泛的实证评估。",
+    "method": "采用密集 Transformer 架构，最大模型为 405B 参数、上下文窗口最高 128K tokens；并通过组合式方法将图像、视频和语音能力集成到 Llama 3 中。",
+    "contributions": [
+      "提出并公开释放 Llama 3 系列基础模型，包括 405B 参数模型的预训练和后训练版本。",
+      "公开释放用于输入和输出安全的 Llama Guard 3 模型。",
+      "通过组合式方法将图像、视频和语音能力集成到 Llama 3，并在相关识别任务上进行实验。"
+    ],
+    "results": [
+      "最大模型为 405B 参数的密集 Transformer，上下文窗口最高 128K tokens。",
+      "Llama 3 在大量任务上达到与 GPT-4 等领先语言模型相当的质量。",
+      "组合式方法在图像、视频和语音识别任务上表现与最先进水平具有竞争力。"
+    ],
+    "limitations": [
+      "集成图像、视频和语音能力得到的模型仍处于开发中，尚未广泛发布。",
+      "摘要未提及"
+    ]
+  },
+  "73b3292bead3ac8896679d3ac8be87439756faf356566cbda3ccc8a3dc7d79d3": {
+    "source": "2412.15115v2.pdf",
+    "title": "Qwen2.5 Technical Report",
+    "abstract": "In this report, we introduce Qwen2.5, a comprehensive series of large language models (LLMs) designed to meet diverse needs. Compared to previous iterations, Qwen 2.5 has been significantly improved during both the pre-training and post-training stages. In terms of pre-training, we have scaled the high-quality pre-training datasets from the previous 7 trillion tokens to 18 trillion tokens. This provides a strong foundation for common sense, expert knowledge, and reasoning capabilities. In terms of post-training, we implement intricate supervised finetuning with over 1 million samples, as well as multistage reinforcement learning, including offline learning DPO and online learning GRPO. Post-training techniques significantly enhance human preference, and notably improve long text generation, structural data analysis, and instruction following. To handle diverse and varied use cases effectively, we present Qwen2.5 LLM series in rich configurations. The open-weight offerings include base models and instruction-tuned models in sizes of 0.5B, 1.5B, 3B, 7B, 14B, 32B, and 72B parameters. Quantized versions of the instruction-tuned models are also provided. Over 100 models can be accessed from Hugging Face Hub, ModelScope, and Kaggle. In addition, for hosted solutions, the proprietary models currently include two mixture-of-experts (MoE) variants: Qwen2.5- Turbo and Qwen2.5-Plus, both available from Alibaba Cloud Model Studio. Qwen2.5 has demonstrated top-tier performance on a wide range of benchmarks eval- uating language understanding, reasoning, mathematics, coding, human preference alignment, etc. Specifically, the open-weight flagship Qwen2.5-72B-Instruct outperforms a number of open and proprietary models and demonstrates competitive performance to the state-of-the-art open-weight model, Llama-3-405B-Instruct, which is around 5 times larger. Qwen2.5-Turbo and Qwen2.5-Plus offer superior cost-effectiveness while perform- ing competitively against GPT-4o-mini and GPT-4o respectively. Additionally, as the foundation, Qwen2.5 models have been instrumental in training specialized models such as Qwen2.5-Math (Yang et al., 2024b), Qwen2.5-Coder (Hui et al., 2024), QwQ (Qwen Team, 2024d), and multimodal models. 3T 7T 18T tokens Math MBPP BBH MMLU Qwen1.5-72B Qwen2-72B Qwen2.5-72B Figure 1: In the iterative development of the Qwen series, data scaling has played a crucial role. Qwen 2.5, which leverages 18 trillion tokens for pre-training, has demonstrated the most advanced capabilities within the Qwen series, especially in terms of domain expertise, underscoring the importance of scale together with mixture in enhancing the model’s capabilities. 1 arXiv:2412.15115v2 [cs.CL] 3 Jan 2025",
+    "problem": "该论文旨在介绍 Qwen2.5 系列大语言模型，以满足多样化需求，并相较前代在预训练和后训练阶段实现显著改进。",
+    "method": "预训练阶段将高质量预训练数据从 7 万亿 tokens 扩展到 18 万亿 tokens；后训练阶段采用超过 100 万样本的复杂监督微调，以及包括离线 DPO 和在线 GRPO 的多阶段强化学习。",
+    "contributions": [
+      "推出 Qwen2.5 系列大语言模型，提供丰富的开放权重配置（0.5B、1.5B、3B、7B、14B、32B、72B 参数的基座模型和指令微调模型）及指令微调模型的量化版本。",
+      "开放权重模型可通过 Hugging Face Hub、ModelScope 和 Kaggle 访问，超过 100 个模型；托管方案提供 Qwen2.5-Turbo 和 Qwen2.5-Plus 两个 MoE 专有模型。",
+      "Qwen2.5 作为基础模型，已用于训练 Qwen2.5-Math、Qwen2.5-Coder、QwQ 和多模态模型等专用模型。"
+    ],
+    "results": [
+      "开放权重旗舰 Qwen2.5-72B-Instruct 优于多个开放和专有模型，并与约 5 倍大的最先进开放权重模型 Llama-3-405B-Instruct 表现有竞争力。",
+      "Qwen2.5-Turbo 和 Qwen2.5-Plus 分别在与 GPT-4o-mini 和 GPT-4o 的对比中表现有竞争力，同时具备更优的成本效益。",
+      "预训练数据规模从 7 万亿 tokens 扩展到 18 万亿 tokens。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "a67e18a4ca6e2c81abc030239a3ee53705f656b79efab8ce1d6b5ac25630c2a5": {
+    "source": "2412.19437v1.pdf",
+    "title": "DeepSeek-V3 Technical Report",
+    "abstract": "We present DeepSeek-V3, a strong Mixture-of-Experts (MoE) language model with 671B total parameters with 37B activated for each token. To achieve efficient inference and cost-effective training, DeepSeek-V3 adopts Multi-head Latent Attention (MLA) and DeepSeekMoE architec- tures, which were thoroughly validated in DeepSeek-V2. Furthermore, DeepSeek-V3 pioneers an auxiliary-loss-free strategy for load balancing and sets a multi-token prediction training objective for stronger performance. We pre-train DeepSeek-V3 on 14.8 trillion diverse and high-quality tokens, followed by Supervised Fine-Tuning and Reinforcement Learning stages to fully harness its capabilities. Comprehensive evaluations reveal that DeepSeek-V3 outperforms other open-source models and achieves performance comparable to leading closed-source models. Despite its excellent performance, DeepSeek-V3 requires only 2.788M H800 GPU hours for its full training. In addition, its training process is remarkably stable. Throughout the entire training process, we did not experience any irrecoverable loss spikes or perform any rollbacks. The model checkpoints are available at https://github.com/deepseek-ai/DeepSeek-V3. MMLU-Pro (EM) GPQA-Diamond (Pass@1) MATH 500 (EM) AIME 2024 (Pass@1) Codeforces (Percentile) SWE-bench Verified (Resolved) 0 20 40 60 80 100Accuracy / Percentile (%) 75.9 59.1 90.2 39.2 51.6 42.0 66.2 41.3 74.7 16.7 35.6 22.6 71.6 49.0 80.0 23.3 24.8 23.8 73.3 51.1 73.8 23.3 25.3 24.5 72.6 49.9 74.6 9.3 23.6 38.8 78.0 65.0 78.3 16.0 20.3 50.8 DeepSeek-V3 DeepSeek-V2.5 Qwen2.5-72B-Inst Llama-3.1-405B-Inst GPT-4o-0513 Claude-3.5-Sonnet-1022 Figure 1| Benchmark performance of DeepSeek-V3 and its counterparts. arXiv:2412.19437v1 [cs.CL] 27 Dec 2024",
+    "problem": "摘要未明确陈述具体研究问题，仅说明提出 DeepSeek-V3 这一强 MoE 语言模型。",
+    "method": "采用在 DeepSeek-V2 中充分验证的 Multi-head Latent Attention (MLA) 与 DeepSeekMoE 架构，并首创无辅助损失的负载均衡策略与多 token 预测训练目标；先在 14.8 万亿 token 上预训练，再进行监督微调与强化学习。",
+    "contributions": [
+      "提出总参数 671B、每 token 激活 37B 的 MoE 语言模型 DeepSeek-V3。",
+      "首创无辅助损失的负载均衡策略，并设置多 token 预测训练目标。",
+      "以仅 2.788M H800 GPU 小时完成全训练，且训练过程稳定，无不可恢复的 loss 尖峰或回滚。"
+    ],
+    "results": [
+      "总参数 671B，每 token 激活 37B。",
+      "预训练使用 14.8 万亿 token。",
+      "全训练仅需 2.788M H800 GPU 小时；综合评估优于其他开源模型，性能与领先闭源模型相当。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  },
+  "b191b0a365a64b4ab2791d117069ed17a2933d03554a662ced58b37df52018f4": {
+    "source": "2501.12948v2.pdf",
+    "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+    "abstract": "General reasoning represents a long-standing and formidable challenge in artificial intelli- gence. Recent breakthroughs, exemplified by large language models (LLMs) (Brown et al., 2020; OpenAI, 2023) and chain-of-thought prompting (Wei et al., 2022b), have achieved con- siderable success on foundational reasoning tasks. However, this success is heavily contingent upon extensive human-annotated demonstrations, and models’ capabilities are still insuffi- cient for more complex problems. Here we show that the reasoning abilities of LLMs can be incentivized through pure reinforcement learning (RL), obviating the need for human-labeled reasoning trajectories. The proposed RL framework facilitates the emergent development of advanced reasoning patterns, such as self-reflection, verification, and dynamic strategy adapta- tion. Consequently, the trained model achieves superior performance on verifiable tasks such as mathematics, coding competitions, and STEM fields, surpassing its counterparts trained via conventional supervised learning on human demonstrations. Moreover, the emergent reasoning patterns exhibited by these large-scale models can be systematically harnessed to guide and enhance the reasoning capabilities of smaller models.",
+    "problem": "现有LLM在基础推理任务上的成功高度依赖大量人工标注的演示，且模型能力仍不足以应对更复杂的问题；本文旨在探索无需人工标注推理轨迹即可激发LLM推理能力的方法。",
+    "method": "提出纯强化学习（RL）框架，无需人工标注的推理轨迹，通过RL激励LLM的推理能力，使自我反思、验证和动态策略适应等高级推理模式自发涌现。",
+    "contributions": [
+      "证明LLM的推理能力可通过纯强化学习激励，无需人工标注的推理轨迹。",
+      "该RL框架促进自我反思、验证和动态策略适应等高级推理模式的自发涌现。",
+      "所展现的涌现推理模式可被系统性地用于指导和增强较小模型的推理能力。"
+    ],
+    "results": [
+      "训练后的模型在数学、编程竞赛和STEM等可验证任务上取得更优表现，超过通过传统监督学习在人工演示上训练的同类模型。",
+      "摘要未提及具体数字。"
+    ],
+    "limitations": [
+      "摘要未提及"
+    ]
+  }
+}

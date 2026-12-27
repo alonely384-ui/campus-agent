@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><script src="shared.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>发现 · 衡简</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="design-system.css" />
+  <link rel="stylesheet" href="pdf17-tokens.css" />
+  <link rel="stylesheet" href="discover22.css" />
+  <script>
+    (function () {
+      try {
+        var w = parseInt(localStorage.getItem('campus-agent-sidebar-w-v1') || '', 10);
+        if (w >= 200 && w <= 480) document.documentElement.style.setProperty('--sidebar-w', w + 'px');
+      } catch (e) {}
+    })();
+  </script>
+<link rel="stylesheet" href="shared.css"></head>
+<body class="app discover22-page" data-nav="discover">
+  <aside class="sidebar" id="sidebar" aria-label="功能导航与对话历史">
+    <div class="sb-head">
+      <a class="sb-logo" href="index.html" title="衡简科研小助手">
+        <img class="sb-logo__mark" src="logo.svg" alt="" width="26" height="26">
+        <span class="sb-logo__name">科研小助手</span>
+      </a>
+      <button class="sb-toggle" id="sbToggle" title="收起侧栏（Ctrl+Shift+B）" aria-label="收起侧栏">☰</button>
+      <button class="sb-toggle sb-head-act" id="sbToggleAct" title="展开侧栏（Ctrl+Shift+B）" aria-label="展开侧栏">☰</button>
+    </div>
+
+    <a class="sb-new" id="newChat" href="chat.html" title="回到对话页开启新的会话">
+      <span class="sb-new__plus">＋</span>
+      <span class="sb-new__txt">开启新对话</span>
+    </a>
+
+    <div class="sb-group sb-group--nav">
+      <a class="sb-item" data-nav="library" href="library.html" title="文献库、批量上传、版本管理与兴趣设置">
+        <span class="sb-item__ico">▤</span><span class="sb-item__txt">论文库</span>
+      </a>
+      <a class="sb-item" data-nav="discover" href="discover.html" title="发现论文、每日周推荐与订阅">
+        <span class="sb-item__ico">◎</span><span class="sb-item__txt">发现</span>
+      </a>
+      <a class="sb-item" href="insight20/index.html"><span class="sb-item__ico">◇</span><span class="sb-item__txt">领域洞察</span></a><a class="sb-item" data-nav="graph" href="atlas.html" title="领域引用图谱">
+        <span class="sb-item__ico">◈</span><span class="sb-item__txt">引用图谱</span>
+      </a>
+      <a class="sb-item" data-nav="analysis" href="analysis.html" title="自动综述与前沿探索">
+        <span class="sb-item__ico">◧</span><span class="sb-item__txt">论文分析</span>
+      </a>
+      <a class="sb-item" data-nav="writing" href="studio21/index.html" title="写作助手">
+        <span class="sb-item__ico">✎</span><span class="sb-item__txt">写作助手</span>
+      </a>
+      <a class="sb-item" data-nav="compare" href="compare.html" title="多篇论文对比核查">
+        <span class="sb-item__ico">⇄</span><span class="sb-item__txt">多篇对比</span>
+      </a>
+      <a class="sb-item" data-nav="local-study" href="local-study.html" title="本地离线模型研读">
+        <span class="sb-item__ico">⌘</span><span class="sb-item__txt">本地研读</span>
+      </a>
+    </div>
+
+    <div class="sb-history" id="sbHistory"></div>
+
+    <div class="sb-foot">
+      <a class="sb-item" data-nav="settings" href="settings.html" title="设置中心">
+        <span class="sb-item__ico">⚙︎</span><span class="sb-item__txt">设置</span>
+      </a>
+    </div>
+    <div class="sb-resizer" id="sbResizer" role="separator" aria-orientation="vertical" aria-label="拖动调整侧栏宽度"></div>
+  </aside>
+
+  <div class="app__main">
+    <div class="main__scroll disc-scroll">
+      <main class="disc-shell" id="r14Root">
+        <header class="disc-masthead">
+          <div class="disc-kicker">衡简 · 发现</div>
+          <h1>论文发现</h1>
+          <p class="disc-lead">从一个问题或一篇论文出发，找到下一篇值得读的论文。</p>
+        </header>
+
+        <section class="disc-search-wrap" aria-label="搜索论文">
+          <form id="rec22SearchForm" class="disc-search" role="search">
+            <span class="disc-search-icon" aria-hidden="true">⌕</span>
+            <input id="rec22Query" type="search" autocomplete="off" placeholder="输入论文标题、主题或关键词" aria-label="输入论文标题、主题或关键词" />
+            <button type="submit" id="rec22BuildBtn" class="disc-search-submit">搜索</button>
+          </form>
+          <div id="rec22Status" class="disc-status" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="rec22-panel disc-results-panel" id="rec22Panel" aria-label="推荐结果">
+          <div class="disc-toolbar">
+            <div class="disc-tabs" role="tablist" aria-label="推荐周期">
+              <button type="button" class="disc-tab on" data-rec22-cadence="daily" role="tab" aria-selected="true">每日推荐</button>
+              <button type="button" class="disc-tab" data-rec22-cadence="weekly" role="tab" aria-selected="false">每周推荐</button>
+            </div>
+            <div class="disc-toolbar-actions">
+              <span id="rec22BatchInfo" class="disc-meta-line"></span>
+              <button type="button" id="rec22NextBatchBtn" class="disc-btn disc-btn-gold">换一批</button>
+            </div>
+          </div>
+
+          <div class="disc-by-paper">
+            <span class="disc-by-label">按论文推荐</span>
+            <div class="disc-picker" data-disc-picker="rec22Paper">
+              <span class="disc-picker-icon" aria-hidden="true">⌕</span>
+              <input id="rec22PaperSearch" class="disc-picker-input" type="search" autocomplete="off" placeholder="搜索英文标题或论文编号" aria-label="搜索英文标题或论文编号，选择要推荐的论文" role="combobox" aria-expanded="false" aria-controls="rec22PaperMenu" />
+              <div id="rec22PaperMenu" class="disc-picker-menu" role="listbox" hidden></div>
+            </div>
+            <select id="rec22Paper" class="disc-picker-native" aria-label="选择论文">
+              <option value="">选择一篇论文</option>
+            </select>
+            <button type="button" id="rec22PaperRecBtn" class="disc-btn disc-btn-ink">按这篇推荐</button>
+          </div>
+
+          <div class="disc-results-head">
+            <h2 id="rec22ResultTitle">今日推荐</h2>
+            <span id="rec22Count" class="disc-count"></span>
+          </div>
+          <div id="rec22Items" class="disc-list"></div>
+
+          <section class="disc-subsection" id="rec22InLibGroup" hidden>
+            <h3>已在库中</h3>
+            <div id="rec22InLib" class="disc-list"></div>
+          </section>
+
+          <details class="disc-subsection disc-clue-group" id="rec22ClueGroup" hidden>
+            <summary>更多相关线索 <span id="rec22ClueCount"></span></summary>
+            <div id="rec22TitleOnly" class="disc-list"></div>
+          </details>
+          <span id="rec22ScopeHint" class="disc-sr-only" aria-hidden="true"></span>
+        </section>
+
+        <details class="disc-fold" id="rec22SubDrawer">
+          <summary>
+            <span class="disc-fold-icon" aria-hidden="true">✦</span>
+            <span class="disc-fold-copy">
+              <strong>订阅与提醒</strong>
+              <small>把关心的主题留给每日 / 每周更新</small>
+            </span>
+            <span class="disc-chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="disc-fold-content">
+            <div class="disc-form-grid">
+              <label class="disc-field">
+                <span>项目（可选）</span>
+                <input id="rec22Project" type="text" list="rec22ProjectList" placeholder="例如：我的研究课题" />
+              </label>
+              <label class="disc-field disc-field-mini">
+                <span>每次推荐数量</span>
+                <select id="rec22Limit" aria-label="每次推荐数量">
+                  <option value="12">12 篇</option>
+                  <option value="24">24 篇</option>
+                  <option value="50">50 篇</option>
+                </select>
+              </label>
+              <select id="rec22Cadence" class="disc-sr-only" aria-hidden="true" tabindex="-1">
+                <option value="daily">每日</option>
+                <option value="weekly">每周</option>
+              </select>
+            </div>
+            <datalist id="rec22ProjectList"></datalist>
+            <div class="disc-fold-actions">
+              <button type="button" id="rec22SaveSubBtn" class="disc-btn disc-btn-ink">保存为订阅</button>
+              <button type="button" id="rec22RunDueBtn" class="disc-btn">检查到期订阅</button>
+            </div>
+            <p class="disc-fold-help">保存后会按所选周期更新推荐；也可以对已有订阅立即更新。</p>
+            <div id="rec22Subs" class="disc-sub-list"></div>
+            <div id="r14AuthSummary" class="disc-sr-only" aria-hidden="true"></div>
+          </div>
+        </details>
+
+        <details class="disc-fold disc-more" id="rec22MoreTools">
+          <summary>
+            <span class="disc-fold-icon" aria-hidden="true">···</span>
+            <span class="disc-fold-copy">
+              <strong>更多工具</strong>
+              <small>多渠道检索、引文核对与更多推荐设置</small>
+            </span>
+            <span class="disc-chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="disc-fold-content disc-tools-body">
+            <div id="r14Notice" class="disc-notice" hidden></div>
+
+            <section class="disc-tool-block" aria-label="多渠道检索">
+              <h3>多渠道检索</h3>
+              <form id="r14SearchForm" class="disc-legacy-row">
+                <select id="r14SearchKind" aria-label="检索方式">
+                  <option value="auto">自动识别</option>
+                  <option value="title">英文标题</option>
+                  <option value="keywords">关键词</option>
+                  <option value="doi">DOI</option>
+                  <option value="arxiv">arXiv 编号</option>
+                  <option value="url">网页链接</option>
+                  <option value="reference">参考文献</option>
+                </select>
+                <input id="r14SearchInput" type="text" placeholder="输入英文标题、关键词、DOI、arXiv 编号或参考文献" aria-label="检索内容" />
+                <button type="submit" class="disc-btn">搜索</button>
+              </form>
+              <div id="r14SearchStatus" class="disc-status"></div>
+              <div id="r14SearchList" class="disc-list disc-tool-list"></div>
+            </section>
+
+            <section class="disc-tool-block" aria-label="引文核对">
+              <h3>引文核对</h3>
+              <div class="disc-tool-row">
+                <div class="disc-picker" data-disc-picker="r14RefPaper">
+                  <span class="disc-picker-icon" aria-hidden="true">⌕</span>
+                  <input id="r14RefPaperSearch" class="disc-picker-input" type="search" autocomplete="off" placeholder="搜索英文标题或论文编号" aria-label="搜索英文标题或论文编号，选择要核对引文的论文" role="combobox" aria-expanded="false" aria-controls="r14RefPaperMenu" />
+                  <div id="r14RefPaperMenu" class="disc-picker-menu" role="listbox" hidden></div>
+                </div>
+                <select id="r14RefPaper" class="disc-picker-native" aria-label="选择引文核对论文">
+                  <option value="">选择论文</option>
+                </select>
+                <label class="disc-check"><input type="checkbox" id="r14RefEnrich" /> 结合语义补充</label>
+                <button type="button" class="disc-btn" id="r14AnalyzeRefBtn">开始核对</button>
+              </div>
+              <div id="r14RefStatus" class="disc-status"></div>
+              <div id="r14RefList" class="disc-list disc-tool-list"></div>
+            </section>
+
+            <section class="disc-tool-block" aria-label="更多推荐设置">
+              <h3>按论文看另一组推荐</h3>
+              <div class="disc-tool-row">
+                <div class="disc-picker" data-disc-picker="r14RecPaper">
+                  <span class="disc-picker-icon" aria-hidden="true">⌕</span>
+                  <input id="r14RecPaperSearch" class="disc-picker-input" type="search" autocomplete="off" placeholder="搜索英文标题或论文编号" aria-label="搜索英文标题或论文编号，选择更多推荐论文" role="combobox" aria-expanded="false" aria-controls="r14RecPaperMenu" />
+                  <div id="r14RecPaperMenu" class="disc-picker-menu" role="listbox" hidden></div>
+                </div>
+                <select id="r14RecPaper" class="disc-picker-native" aria-label="选择更多推荐论文">
+                  <option value="">不限论文</option>
+                </select>
+                <button type="button" class="disc-btn" id="r14RefreshRecBtn">生成推荐</button>
+              </div>
+              <div id="r14RecList" class="disc-list disc-tool-list"></div>
+            </section>
+          </div>
+        </details>
+      </main>
+    </div>
+  </div>
+
+  <script src="sidebar.js"></script>
+  <script src="dist/r14-browser.js"></script>
+  <script src="discover22.js"></script>
+  <script>
+    if (window.R14 && typeof window.R14.mountDiscoverPage === 'function') {
+      window.R14.mountDiscoverPage();
+    }
+  </script>
+<link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="models.css"><link rel="stylesheet" href="theme.css"><script type="module" src="models.js"></script><script defer src="theme.js"></script><script src="recommend-ai.js"></script></body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><script src="shared.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>发现 · 衡简</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="design-system.css" />
+  <link rel="stylesheet" href="pdf17-tokens.css" />
+
+  <script>
+    (function () {
+      try {
+        var w = parseInt(localStorage.getItem('campus-agent-sidebar-w-v1') || '', 10);
+        if (w >= 200 && w <= 480) document.documentElement.style.setProperty('--sidebar-w', w + 'px');
+      } catch (e) {}
+    })();
+  </script>
+<link rel="stylesheet" href="shared.css">  <style>
+    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+    .page-head h1 { font-size: 22px; font-weight: 600; letter-spacing: -.2px; margin: 0; }
+    .page-sub { font-size: 13px; color: var(--text-secondary); margin: 6px 0 18px; line-height: 1.7; }
+
+    .panel {
+      background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card); padding: 18px 20px; margin-bottom: 16px;
+    }
+    .panel h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .panel h2 .sub { font-size: 11.5px; color: var(--text-subtle); font-weight: 400; }
+    .panel .spacer { flex: 1; margin-left: auto; }
+
+    .btn-sm { padding: 7px 14px; border-radius: var(--radius-control); font-size: 13px;
+              background: var(--bg-muted); color: var(--text-secondary); }
+    .btn-sm:hover { background: var(--bg-active); }
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-hover); }
+    .btn-primary:disabled { background: var(--text-subtle); cursor: default; }
+
+    .disc-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    .disc-row input[type=text], .disc-row select, .disc-row input[type=number] {
+      padding: 9px 11px; border: 1px solid var(--border-strong); border-radius: 9px; font-size: 13.5px;
+      outline: none; background: var(--bg-surface); color: var(--text-primary); }
+    .disc-row input[type=text]:focus, .disc-row select:focus { border-color: var(--brand); }
+    .disc-row .num { width: 64px; }
+    .disc-row label.sub { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+
+    #discStatus, #refStatus { margin-top: 10px; font-size: 12.5px; color: var(--text-secondary);
+                              white-space: pre-line; line-height: 1.7; }
+
+    .rec-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .rec-row { border: 1px solid var(--border-color); border-radius: var(--radius-control); padding: 12px 14px;
+               font-size: 13px; background: var(--bg-surface-2); }
+    .rec-row:hover { border-color: var(--border-brand); }
+    .rec-row .rec-title { font-weight: 600; color: var(--text-primary); line-height: 1.45; }
+    .rec-row .rec-title a { color: var(--text-primary); text-decoration: none; }
+    .rec-row .rec-title a:hover { color: var(--brand); }
+    .rec-src { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 5px;
+               font-size: 10.5px; font-weight: 600; vertical-align: 1px; }
+    .rec-src.cited { background: var(--brand-soft); color: var(--brand-active); }
+    .rec-src.recent { background: var(--success-bg); color: var(--success); }
+    .rec-row .rec-reason { margin: 6px 0; color: var(--text-secondary); line-height: 1.6; }
+    .rec-row .rec-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+                         font-size: 11.5px; color: var(--text-muted); }
+    .rec-row .rec-meta .score { color: var(--brand); font-weight: 600; }
+    .rec-row .act { display: flex; gap: 6px; margin-left: auto; }
+    .rec-row .act button { padding: 5px 10px; border-radius: 7px; font-size: 12px; }
+    .vote-btn { background: var(--bg-muted); color: var(--text-secondary); }
+    .vote-btn.on { background: var(--success-bg); color: var(--success); }
+    .vote-btn.down.on { background: var(--danger-bg); color: var(--danger); }
+
+    .meta-line { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+    .offline-tip { font-size: 11.5px; color: var(--warning); background: var(--warning-bg);
+                   border: 1px solid var(--warning-border); border-radius: var(--radius-control);
+                   padding: 6px 9px; margin-top: 8px; }
+    .empty { font-size: 13px; color: var(--text-muted); padding: 14px 4px; text-align: center; }
+
+    @media (max-width: 720px) {
+      .disc-row > * { flex: 1 1 auto; }
+    }
+  
+.disc-scroll{flex:1;min-height:0;overflow-y:auto!important;padding:22px 5% 80px}
+.disc-scroll .disc-shell{max-width:990px;margin:0 auto;display:block;height:auto;overflow:visible}
+.disc-scroll .panel{border:1px solid var(--hj-line,#d7e1ee);border-radius:15px;background:var(--bg-surface,#fff);color:var(--text-primary,#162a43)}
+.disc-scroll .btn-primary{background:#234e58;color:white}.disc-scroll .rec-list{max-height:none;overflow:visible}.disc-scroll .rec-row{height:auto;overflow-wrap:anywhere}
+.disc-scroll .rec-reason{line-height:1.75;font-size:14px}.disc-scroll .rec-title a{color:var(--text-primary,#123456)}.disc-scroll .rec-meta{flex-wrap:wrap}.disc-scroll select{max-width:100%}
+.disc-scroll .page-head a{font-size:13px;margin-left:auto;color:inherit}
+</style></head>
+<body class="app discover22-page" data-nav="discover">
+  <aside class="sidebar" id="sidebar" aria-label="功能导航与对话历史">
+    <div class="sb-head">
+      <a class="sb-logo" href="index.html" title="衡简科研小助手">
+        <img class="sb-logo__mark" src="logo.svg" alt="" width="26" height="26">
+        <span class="sb-logo__name">科研小助手</span>
+      </a>
+      <button class="sb-toggle" id="sbToggle" title="收起侧栏（Ctrl+Shift+B）" aria-label="收起侧栏">☰</button>
+      <button class="sb-toggle sb-head-act" id="sbToggleAct" title="展开侧栏（Ctrl+Shift+B）" aria-label="展开侧栏">☰</button>
+    </div>
+
+    <a class="sb-new" id="newChat" href="chat.html" title="回到对话页开启新的会话">
+      <span class="sb-new__plus">＋</span>
+      <span class="sb-new__txt">开启新对话</span>
+    </a>
+
+    <div class="sb-group sb-group--nav">
+      <a class="sb-item" data-nav="library" href="library.html" title="文献库、批量上传、版本管理与兴趣设置">
+        <span class="sb-item__ico">▤</span><span class="sb-item__txt">论文库</span>
+      </a>
+      <a class="sb-item" data-nav="discover" href="discover.html" title="发现论文、每日周推荐与订阅">
+        <span class="sb-item__ico">◎</span><span class="sb-item__txt">发现</span>
+      </a>
+      <a class="sb-item" href="insight20/index.html"><span class="sb-item__ico">◇</span><span class="sb-item__txt">领域洞察</span></a><a class="sb-item" data-nav="graph" href="atlas.html" title="领域引用图谱">
+        <span class="sb-item__ico">◈</span><span class="sb-item__txt">引用图谱</span>
+      </a>
+      <a class="sb-item" data-nav="analysis" href="analysis.html" title="自动综述与前沿探索">
+        <span class="sb-item__ico">◧</span><span class="sb-item__txt">论文分析</span>
+      </a>
+      <a class="sb-item" data-nav="writing" href="studio21/index.html" title="写作助手">
+        <span class="sb-item__ico">✎</span><span class="sb-item__txt">写作助手</span>
+      </a>
+      <a class="sb-item" data-nav="compare" href="compare.html" title="多篇论文对比核查">
+        <span class="sb-item__ico">⇄</span><span class="sb-item__txt">多篇对比</span>
+      </a>
+      <a class="sb-item" data-nav="local-study" href="local-study.html" title="本地离线模型研读">
+        <span class="sb-item__ico">⌘</span><span class="sb-item__txt">本地研读</span>
+      </a>
+    </div>
+
+    <div class="sb-history" id="sbHistory"></div>
+
+    <div class="sb-foot">
+      <a class="sb-item" data-nav="settings" href="settings.html" title="设置中心">
+        <span class="sb-item__ico">⚙︎</span><span class="sb-item__txt">设置</span>
+      </a>
+    </div>
+    <div class="sb-resizer" id="sbResizer" role="separator" aria-orientation="vertical" aria-label="拖动调整侧栏宽度"></div>
+  </aside>
+
+  <div class="app__main"><main class="disc-shell">        <div class="page-head">
+          <h1>论文发现</h1><a href="discover-tools.html">主题检索与订阅 ↗</a>
+        </div>
+        <div class="page-sub">
+          自动下载论文、顺着参考文献找重点、看新论文推荐。下载走的都是 arXiv，首次搜索可能要 20 秒左右。
+        </div>
+
+        <!-- 1.4.1 按论文名下载 -->
+        <div class="panel">
+          <h2>按论文名下载 <span class="sub">输入标题或 arXiv 号（如 1607.06450）</span></h2>
+          <div class="disc-row">
+            <input type="text" id="discQuery" placeholder="Layer normalization" style="flex:1;min-width:200px" />
+            <button class="btn-sm btn-primary" id="discGo">下载入库</button>
+          </div>
+          <div id="discStatus"></div>
+        </div>
+
+        <!-- 1.4.2 顺着参考文献找重点 -->
+        <div class="panel">
+          <h2>顺着参考文献找重点 <span class="sub">按正文引用次数挑重点，去掉为引用而引用的</span></h2>
+          <div class="disc-row">
+            <select id="refPaper" style="flex:1;min-width:180px"></select>
+            <label class="sub">最多 <input type="number" class="num" id="refLimit" value="5" min="1" max="20" /> 篇</label>
+            <label class="sub">引用 ≥ <input type="number" class="num" id="refMin" value="2" min="1" max="30" /> 次</label>
+            <button class="btn-sm btn-primary" id="refGo">获取推荐</button>
+          </div>
+          <div id="refStatus"></div>
+          <div id="refList" class="rec-list"></div>
+        </div>
+
+        <!-- 1.4.3 新论文推荐 -->
+        <div class="panel" id="rec22Panel">
+          <h2>新论文推荐 <span class="sub" id="recUpdated">还没刷新过</span>
+            <span class="spacer"></span>
+            <label class="sub" title="每日=只看近 7 天上架，每周=看近 14 天">周期
+              <select id="recPeriod" style="padding:4px 6px;border:1px solid var(--border-strong);border-radius:6px">
+                <option value="daily">每日</option>
+                <option value="weekly">每周</option>
+              </select>
+            </label>
+            <button class="btn-sm" id="recRefresh">刷新</button>
+          </h2>
+          <div class="meta-line" id="recSched"></div>
+          <div class="offline-tip" id="recOffline" hidden></div>
+          <div class="offline-tip" id="recDelayed" hidden></div>
+          <div class="rec-list" id="recList"></div>
+        </div>
+</main></div></div><script src="sidebar.js"></script><script src="provincial-discover.js?v=prov95"></script><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="models.css"><link rel="stylesheet" href="theme.css"><script type="module" src="models.js"></script><script defer src="theme.js"></script></body></html>

@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><head><script src="shared.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>衡简 · 科研工作台</title>
+<script type="module">import * as ctx from "./ui-core/context.js";window.UIContext=ctx;</script><link rel="stylesheet" href="home.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><script defer src="home.js"></script><link rel="stylesheet" href="orb22-v2/orb22-v2.css"><link rel="stylesheet" href="desk.css"><link rel="stylesheet" href="shared.css"></head><body>
+<aside id="workspace"></aside><main><header><button id="menu" aria-label="切换导航">☰</button>首页　›　科研工作台
+<button id="search" data-icon="search">搜索论文、作者、关键词… </button><button id="bell" aria-label="研究提醒" title="研究提醒">♧</button><button id="theme" data-icon="moon" title="切换主题"></button><a href="settings.html" data-icon="user">账户</a></header>
+<section class="hero"><h1>格物致知 <em>衡<br>简</em></h1><p>从一篇论文开始</p>
+<a id="sky" href="atlas.html" aria-label="打开引用星图"></a></section>
+<form><button type="button" id="attach" data-icon="clip" title="添加材料">材料</button><textarea aria-label="研究问题" placeholder="向衡简提问，或添加论文…" required rows="1"></textarea>
+<div class="tools"><select id="scope" aria-label="问答范围"><option>单篇</option><option>多篇</option><option>全库</option></select>
+<button type="button" disabled id="deep" aria-pressed="false" title="深度思考">深</button><select id="deepLead" hidden aria-label="综合模型"><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select><select id="modelProfile" aria-label="模型"><option value="default">默认模型</option><option disabled value="deep">深度思考</option><option disabled value="minimax">MiniMax</option><option disabled value="local">本地研读</option></select>
+<button id="send" data-icon="send" title="发送并进入智能问答"></button></div></form>
+<div class="quick"><a href="library.html#p17UploadQueue" data-icon="upload">上传论文</a><a href="chat.html?scope=multiple" data-icon="network">联合分析</a><a href="studio21/index.html" data-icon="write">学术写作</a><a href="studio21/index.html#chart" data-icon="chart">科研绘图</a></div>
+<section class="content"><div><h2>继续研究 <i>01</i><a id="all" href="library.html">查看全部 ↗</a></h2>
+<div class="desk">
+<button id="read"><span>文献库</span><strong>选择论文</strong><small>开始阅读</small><b></b></button>
+<button id="folder"><span>研究项目</span><strong>创建项目</strong><small>＋ 添加文献</small></button>
+<a id="draft" href="studio21/index.html"><strong>写作工作台</strong><span></span><small>打开手稿 ↗</small></a>
+<a id="map" href="atlas.html"><strong>引用星图</strong><span></span><small>继续探索 ↗</small></a>
+</div></div><section><h2>今日荐读 <i>02</i></h2><div id="recs">正在读取推荐…</div></section></section></main>
+<dialog><div class="bar"><input type="search" placeholder="按题名、编号或功能搜索" aria-label="查找"><button id="closeBox" aria-label="关闭">×</button></div><div id="results"></div></dialog>
+<script defer src="orb22-v2/orb22-v2-textures.js"></script><script defer src="orb22-v2/orb22-v2-models.js"></script><script defer src="orb22-v2/orb22-v2-fallback2d.js"></script><script defer src="orb22-v2/hengjian-bronze-orb.js"></script><script defer src="desk.js"></script><link rel="stylesheet" href="models.css"><link rel="stylesheet" href="theme.css"><script type="module" src="models.js"></script><script defer src="theme.js"></script></body></html>

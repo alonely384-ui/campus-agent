@@ -1,0 +1,39 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>登录 · 衡简</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#0d2141;background:radial-gradient(ellipse at 66% 38%,white,transparent 58%),linear-gradient(135deg,#e6eef9,#f9faff 65%,#e2ebf8);font:15px/1.6 system-ui,"Microsoft YaHei";min-height:100svh;display:grid;place-items:center}
+main{width:min(1180px,90vw);display:grid;grid-template-columns:1fr minmax(375px,435px);gap:6vw;align-items:center;padding:50px 0}
+.intro{position:relative;min-height:min(77vh,710px);display:flex;flex-direction:column;justify-content:flex-start;isolation:isolate}
+.logo{width:187px;mix-blend-mode:multiply}.tower{position:absolute;bottom:-3%;left:-12%;width:115%;max-height:57%;object-fit:contain;mix-blend-mode:multiply;z-index:-1}
+h1,h2,.sub{font-family:"Songti SC","STSong","SimSun",serif}h1{font-size:clamp(54px,5.7vw,87px);letter-spacing:.09em;margin:10vh 0 0;font-weight:600;line-height:1.3}i{display:inline-block;vertical-align:middle;font:18px/1.15 serif;background:#98291f;color:white;border-radius:5px;padding:5px 3px;letter-spacing:0}
+.sub{font-size:clamp(20px,2vw,30px);letter-spacing:.24em;margin:12px 0}
+section{padding:38px 42px;border:1px solid white;border-radius:28px;box-shadow:0 24px 78px #28456816,0 0 0 1px #dce6f5;background:#ffffffaf;backdrop-filter:blur(25px)}
+h2{font-size:30px;letter-spacing:.05em;margin:0 0 22px}button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}input{border:1px solid #d4deed;border-radius:12px;padding:12px 14px;background:#f5f9ffb0;width:100%;margin-top:6px}input:focus{outline:2px solid #819fc8}input::placeholder{color:#77859a;font-size:14px}label{display:block;margin:13px 0;font-size:14px}.secret{position:relative}.secret input{padding-right:60px}.secret button{position:absolute;right:8px;top:16px;color:#485f7c;font-size:13px}
+#submit,#guest{width:100%;padding:12px;border-radius:13px;font-weight:600;letter-spacing:.1em}#submit{color:white;background:linear-gradient(125deg,#b43728,#8e241b);box-shadow:0 7px 20px #8e241b23}#guest{border:1px solid #cedbef;margin-top:15px;background:#eff5ff99}#submit:hover,#guest:hover{filter:brightness(.95)}#error{color:#96261c;font-size:13px;min-height:22px;margin:4px 0}footer{display:flex;justify-content:space-between;align-items:center;margin-top:20px;color:#56677e;font-size:13px}#switch{color:#942719;font-size:14px;padding:0}button:disabled{opacity:.6}[hidden]{display:none!important}
+@media(max-width:810px){main{display:block;width:min(440px,91vw);padding:26px 0}.intro{min-height:0;margin-bottom:20px;align-items:center}.logo{width:136px}.tower,h1,.sub{display:none}section{padding:26px 24px}h2{font-size:26px}}
+</style>
+<main><div class="intro"><img class="logo" alt="衡简" src="ui/assets/hengjian/brand.png"><h1>格物致知<i>衡<br>简</i></h1><p class="sub">从一篇论文开始</p><img class="tower" alt="" src="ui/assets/hengjian/tower.png"></div>
+<section><h2>登录衡简</h2><form><label><span id="identity">用户名或邮箱</span><input name="name" required autocomplete="username" maxlength="254" placeholder="请输入用户名或邮箱"></label>
+<label id="emailRow" hidden>邮箱（选填，仅作登录别名）<input type="email" name="email" autocomplete="email" placeholder="name@example.com" maxlength="254"></label>
+<label>密码<div class="secret"><input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="请输入密码"><button type="button" id="show">显示</button></div></label>
+<label id="codeRow" hidden>邀请码<input name="invite" autocomplete="off" placeholder="请输入一次性邀请码"></label>
+<div id="error" role="alert"></div><button id="submit">登录</button></form>
+<button id="guest">游客体验</button><footer><span>游客仅体验公共样例</span><button id="switch">邀请码注册 ↗</button></footer></section></main>
+<script>
+const $=s=>document.querySelector(s),form=$('form'),pw=form.elements.password;let signup=false;
+$('#show').onclick=()=>{pw.type=pw.type==='password'?'text':'password';$('#show').textContent=pw.type==='password'?'显示':'隐藏'};
+$('#switch').onclick=()=>{
+ signup=!signup;$('#error').textContent='';$('#identity').textContent=signup?'用户名':'用户名或邮箱';
+ $('#emailRow').hidden=$('#codeRow').hidden=!signup;form.elements.invite.required=signup;form.elements.email.disabled=!signup;
+ form.elements.name.placeholder=signup?'3–32 位字母、数字或 . _ -':'请输入用户名或邮箱';
+ pw.autocomplete=signup?'new-password':'current-password';pw.minLength=signup?12:1;pw.placeholder=signup?'至少 12 位，建议使用独立密码':'请输入密码';
+ $('h2').textContent=signup?'创建衡简账号':'登录衡简';$('#submit').textContent=signup?'注册并登录':'登录';$('#switch').textContent=signup?'返回登录':'邀请码注册 ↗'
+};
+async function send(action){
+ document.querySelectorAll('button').forEach(b=>b.disabled=true);$('#error').textContent='正在处理…';
+ try{const r=await fetch('auth/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action==='guest'?{}:Object.fromEntries(new FormData(form)))});
+ if(!r.ok){$('#error').textContent=r.status===429?'请求太频繁，请稍后再试':(await r.json()).error;return}
+ new BroadcastChannel('hj3-session').postMessage('changed');location.replace('ui/index.html')
+ }catch{$('#error').textContent='连接失败，请稍后重试'}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+form.onsubmit=e=>{e.preventDefault();send(signup?'register':'login')};$('#guest').onclick=()=>send('guest')
+</script></html>

@@ -1,0 +1,97 @@
+{
+  "checks": [
+    {
+      "name": "GET /insight/documents 200",
+      "ok": true,
+      "extra": {
+        "status": 200
+      }
+    },
+    {
+      "name": "库内论文进入材料列表",
+      "ok": true,
+      "extra": [
+        "public/demo-lora",
+        "public/demo-qlora",
+        "public/demo-transformer"
+      ]
+    },
+    {
+      "name": "库内论文标记 ready 且带阅读器文件名",
+      "ok": true,
+      "extra": [
+        "1706.03762v7.pdf",
+        "2106.09685v2.pdf",
+        "2305.14314v1.pdf"
+      ]
+    },
+    {
+      "name": "库内单篇材料被接受并到达模型边界",
+      "ok": true,
+      "extra": {
+        "status": 503,
+        "detail": {
+          "code": "model_not_configured",
+          "message": "请配置服务端LLM_API_KEY、LLM_BASE_URL、LLM_MODEL"
+        }
+      }
+    },
+    {
+      "name": "库内三篇材料被接受并到达模型边界",
+      "ok": true,
+      "extra": {
+        "status": 503,
+        "detail": {
+          "code": "model_not_configured",
+          "message": "请配置服务端LLM_API_KEY、LLM_BASE_URL、LLM_MODEL"
+        }
+      }
+    },
+    {
+      "name": "非法材料 ID 返回 422",
+      "ok": true,
+      "extra": {
+        "status": 422,
+        "body": "{\"detail\":\"材料ID无效或重复\"}"
+      }
+    },
+    {
+      "name": "本人上传材料仍列出",
+      "ok": true,
+      "extra": {
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "filename": "我的上传.pdf",
+        "pages": 15,
+        "parse_status": "ready",
+        "detail": "已逐页提取全文，待生成引用核对。",
+        "source": "upload"
+      }
+    },
+    {
+      "name": "本人上传材料仍可达模型边界",
+      "ok": true,
+      "extra": 503
+    },
+    {
+      "name": "库内与上传混合选择可达模型边界",
+      "ok": true,
+      "extra": 503
+    },
+    {
+      "name": "游客访问材料列表被拒 401/403",
+      "ok": true,
+      "extra": 401
+    },
+    {
+      "name": "未配置白名单时列表无库内论文",
+      "ok": true,
+      "extra": 200
+    },
+    {
+      "name": "未配置白名单时 public id 被拒 422",
+      "ok": true,
+      "extra": 422
+    }
+  ],
+  "ok": true
+}

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><script src="shared.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>论文库 · 衡简 1.1 · 科研小助手</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="design-system.css" />
+  <link rel="stylesheet" href="pdf17-tokens.css" />
+  <script>
+    (function () {
+      try {
+        var w = parseInt(localStorage.getItem('campus-agent-sidebar-w-v1') || '', 10);
+        if (w >= 200 && w <= 480) document.documentElement.style.setProperty('--sidebar-w', w + 'px');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+    .page-head h1 { font-size: 22px; font-weight: 600; letter-spacing: -.2px; margin: 0; color: #1e3a5f; }
+    .page-head .count { font-size: 12.5px; color: var(--text-muted); }
+    .page-sub { font-size: 13px; color: var(--text-secondary); margin: 6px 0 14px; line-height: 1.65; }
+    .panel { background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 16px 18px; margin-bottom: 14px; min-width: 0; }
+    .btn-sm { padding: 6px 12px; border-radius: var(--radius-control); font-size: 12.5px; background: var(--bg-muted); color: var(--text-secondary); border: 1px solid transparent; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+    .btn-sm:hover { background: var(--bg-active); }
+    .btn-primary { background: #1e3a5f; color: #fff; }
+    .btn-primary:hover { background: #162d4b; }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .lib-list { display: flex; flex-direction: column; gap: 8px; }
+    .lib-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-control); font-size: 13px; background: var(--bg-surface-2); }
+    .lib-row .meta { font-size: 12px; color: var(--text-muted); }
+    .lib-row .act { display: flex; gap: 6px; align-items: center; }
+    .empty { font-size: 13px; color: var(--text-muted); padding: 18px 4px; text-align: center; }
+  </style>
+<style id="v3-readonly-compat">
+  /* 本轮未恢复的后台写接口不显示可点击控件，避免 501。 */
+  .p17-del-btn, .p17-open-ver-btn, .p17-prog-sel, .p17-fav-btn,
+  .p17-p-fav, .p17-p-proj, .p17-p-del, #p17TempUploadForm,
+  #p17BatchBibtexBtn, #hjTags, #p17SuggestClsBtn,
+  #p17DiffBtn, #p17DiffAiBtn { display: none !important; }
+  label:has(#p17TrashToggle) { display: none !important; }
+  #p17ProjectLinkBar a[href*="compare.html"],
+  #p17ProjectLinkBar a[href*="analysis.html"] { display: none !important; }
+</style>
+<link rel="stylesheet" href="shared.css"></head>
+<body class="app" data-nav="library">
+  <aside class="sidebar" id="sidebar" aria-label="功能导航与对话历史">
+    <div class="sb-head">
+      <a class="sb-logo" href="index.html" title="科研小助手">
+        <img class="sb-logo__mark" src="logo.svg" alt="" width="26" height="26">
+        <span class="sb-logo__name">科研小助手</span>
+      </a>
+      <button class="sb-toggle" id="sbToggle" title="收起侧栏（Ctrl+Shift+B）" aria-label="收起侧栏">☰</button>
+      <button class="sb-toggle sb-head-act" id="sbToggleAct" title="展开侧栏（Ctrl+Shift+B）" aria-label="展开侧栏">☰</button>
+    </div>
+
+    <a class="sb-new" id="newChat" href="chat.html" title="回到对话页开启新的会话">
+      <span class="sb-new__plus">＋</span>
+      <span class="sb-new__txt">开启新对话</span>
+    </a>
+
+    <div class="sb-group sb-group--nav">
+      <a class="sb-item" data-nav="library" href="library.html" title="文献库、批量上传、版本管理与个人空间">
+        <span class="sb-item__ico">▤</span><span class="sb-item__txt">论文库</span>
+      </a>
+      <a class="sb-item" data-nav="discover" href="discover.html" title="论文推荐与参考文献下载（1.4）">
+        <span class="sb-item__ico">◎</span><span class="sb-item__txt">发现</span>
+      </a>
+      <a class="sb-item" href="insight20/index.html"><span class="sb-item__ico">◇</span><span class="sb-item__txt">领域洞察</span></a><a class="sb-item" data-nav="graph" href="atlas.html" title="领域引用图谱（1.5）">
+        <span class="sb-item__ico">◈</span><span class="sb-item__txt">引用图谱</span>
+      </a>
+      <a class="sb-item" data-nav="analysis" href="analysis.html" title="自动综述与前沿探索（1.5）">
+        <span class="sb-item__ico">◧</span><span class="sb-item__txt">论文分析</span>
+      </a>
+      <a class="sb-item" data-nav="writing" href="studio21/index.html" title="写作助手：框架、架构图、CSV图表、中译英（1.6）">
+        <span class="sb-item__ico">✎</span><span class="sb-item__txt">写作助手</span>
+      </a>
+      <a class="sb-item" data-nav="compare" href="compare.html" title="多篇论文对比核查">
+        <span class="sb-item__ico">⇄</span><span class="sb-item__txt">多篇对比</span>
+      </a>
+      <a class="sb-item" data-nav="local-study" href="local-study.html" title="本地离线模型研读">
+        <span class="sb-item__ico">⌘</span><span class="sb-item__txt">本地研读</span>
+      </a>
+    </div>
+
+    <div class="sb-history" id="sbHistory"></div>
+
+    <div class="sb-foot">
+      <a class="sb-item" data-nav="settings" href="settings.html" title="设置中心">
+        <span class="sb-item__ico">⚙︎</span><span class="sb-item__txt">设置</span>
+      </a>
+    </div>
+    <div class="sb-resizer" id="sbResizer" role="separator" aria-orientation="vertical" aria-label="拖动调整侧栏宽度"></div>
+  </aside>
+
+  <div class="app__main">
+    <div class="main__scroll">
+      <div class="main__inner main__inner--wide p17-shell" id="p17AppRoot" style="padding: 20px 24px 40px">
+        <div class="page-head">
+          <h1>衡简 · 论文库与版本管理</h1>
+          <span class="count" id="p17PublicCount"></span>
+        </div>
+        <section class="p17-auth-bar" aria-label="账户与额度状态">
+          <div class="p17-auth-info">
+            <div id="p17AuthStatus">正在核对会话状态…</div>
+            <div class="p17-auth-quota" id="p17AuthQuota"></div>
+          </div>
+          <form class="p17-auth-form" id="p17AuthForm" hidden>
+            <input name="username" placeholder="用户名" autocomplete="username" required />
+            <input name="password" type="password" placeholder="密码(≥8位)" autocomplete="current-password" required />
+            <button type="submit" class="btn-sm btn-primary" value="login">登录</button>
+            <button type="submit" class="btn-sm" value="register">注册</button>
+          </form>
+          <button type="button" class="btn-sm" id="p17GuestBtn" hidden>游客体验</button>
+          <button type="button" class="btn-sm" id="p17LogoutBtn" hidden>退出登录</button>
+        </section>
+
+        <div id="p17GlobalNotice" class="p17-notice" hidden></div>
+
+        <!-- 空间切换页签 -->
+        <div class="p17-tabs" role="tablist">
+          <button type="button" class="p17-tab-btn on" id="p17TabPublic">公共文献库</button>
+          <button type="button" class="p17-tab-btn" id="p17TabPersonal">个人文献与临时材料</button>
+        </div>
+
+        <!-- 1. 公共 / 本地文献库 -->
+        <div id="p17PublicPane">
+          <div id="p17LegacyBanner" class="p17-notice p17-notice--info" hidden></div>
+
+          <!-- 1.4 兴趣选择条（只放文献库，可一键跳过，首页绝不弹窗） -->
+          <section class="p17-proj-bar" id="p17InterestBar" aria-label="研究兴趣偏好（可选）">
+            <span id="p17InterestSummary">可选设置您的研究兴趣，用于「发现」页每日/每周推荐（可随时跳过）。</span>
+            <input type="text" id="p17InterestCats" placeholder="分类如 cs.CL,cs.CV" aria-label="兴趣分类" style="padding:5px 8px;border:1px solid var(--border-color);border-radius:8px;min-width:140px;" />
+            <input type="text" id="p17InterestKws" placeholder="关键词如 RAG,Agent" aria-label="兴趣关键词" style="padding:5px 8px;border:1px solid var(--border-color);border-radius:8px;min-width:140px;" />
+            <button type="button" class="btn-sm btn-primary" id="p17SaveInterestBtn">保存兴趣</button>
+            <a class="btn-sm" href="discover.html">前往发现</a>
+            <button type="button" class="btn-sm" id="p17SkipInterestBtn">跳过</button>
+          </section>
+
+          <details class="panel hj-import" id="hjImport"><summary>＋ 导入文献</summary><p>拖入 PDF 或选择文件夹，导入到当前项目。也可以把文件直接拖到左侧项目。</p>
+            <div class="p17-toolbar">
+              <label class="btn-sm btn-primary" style="cursor:pointer;">选择多个 PDF<input type="file" id="p17FileInput" accept="application/pdf,.pdf" multiple hidden /></label>
+              <label class="btn-sm" style="cursor:pointer;">选择文件夹<input type="file" id="p17FolderInput" webkitdirectory directory multiple hidden /></label>
+              <span class="meta">单篇 ≤ 100MB · 自动拦截非 PDF / 空文件 / 加密 PDF</span>
+            </div>
+            <div id="p17UploadQueue"></div></details>
+
+          <div class="panel">
+            <div class="p17-toolbar">
+              <input type="search" id="p17SearchInput" placeholder="搜索标题、作者、标签…" aria-label="搜索文献" />
+              <select id="p17ProjectFilter" aria-label="按研读项目筛选"><option value="">全部研读项目</option></select>
+              <label class="btn-sm"><input type="checkbox" id="p17FavOnly" /> 仅看收藏</label>
+              <label class="btn-sm"><input type="checkbox" id="p17TrashToggle" /> 本地回收站(7天)</label>
+              <select id="hjSort" aria-label="排序"><option value="">默认排序</option><option value="year">年份降序</option><option value="title">标题排序</option></select><button type="button" class="btn-sm" id="p17ViewList">列表</button>
+              <button type="button" class="btn-sm" id="p17ViewCard">卡片</button>
+            </div>
+
+            <div class="p17-proj-bar" id="p17ProjectLinkBar" hidden></div>
+
+            <div class="p17-batch-bar" id="p17BatchBar" hidden style="margin-bottom:10px;">
+              <span>已选 <strong id="p17BatchCount">0</strong> 篇</span>
+              <span style="display:flex;gap:8px;flex-wrap:wrap;">
+                <select id="hjTarget" aria-label="目标项目"></select>
+<button class="btn-sm" id="hjTags">添加标签</button>
+<button class="btn-sm" id="hjAskSelected">论文问答</button><button class="btn-sm" id="hjCompare">联合分析</button>
+<button class="btn-sm" id="hjAtlas">引用星图</button>
+<button type="button" class="btn-sm" id="p17BatchProjBtn">加入项目</button>
+                <button type="button" class="btn-sm btn-primary" id="p17BatchBibtexBtn">导出 BibTeX</button>
+              </span>
+            </div>
+
+            <div id="p17PublicList" class="lib-list"></div>
+          </div>
+
+          <!-- 非破坏版本族面板（F218 防错：默认标签节点独立存在） -->
+          <section class="p17-ver-drawer" id="p17VersionDrawer" hidden aria-label="版本管理与结构对比">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <strong>同源版本族 · 当前默认检索：<span id="p17DefaultVerLabel"></span></strong>
+              <span style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn-sm" id="p17DiffBtn">程序对比结构差异</button>
+                <button type="button" class="btn-sm" id="p17DiffAiBtn">AI 概括差异(按需)</button>
+                <button type="button" class="btn-sm" id="p17CloseVerBtn">收起</button>
+              </span>
+            </div>
+            <div id="p17VersionList"></div>
+            <div id="p17VersionDiffBox" style="margin-top:10px;"></div>
+          </section>
+        </div>
+
+        <!-- 2. 个人文献与临时材料 -->
+        <div id="p17PersonalPane" hidden>
+          <div id="p17PersonalGate" class="panel"></div>
+          <div id="p17PersonalBody" hidden>
+            <div class="panel">
+              <h3 style="margin:0 0 8px;font-size:15px;">会话临时材料（手动确认后才入个人文献库）</h3>
+              <form id="p17TempUploadForm" class="p17-toolbar">
+                <input type="file" name="file" accept=".pdf,.md,.txt" required />
+                <button type="submit" class="btn-sm btn-primary">上传临时材料</button>
+              </form>
+              <div id="p17TempList" class="lib-list"></div>
+            </div>
+            <div class="panel">
+              <h3 style="margin:0 0 8px;font-size:15px;">我的个人隔离文献库</h3>
+              <div class="p17-toolbar">
+                <input type="search" id="p17PersonalSearch" placeholder="筛选个人文献名…" />
+                <select id="p17PersonalProject"><option value="">全部个人项目</option></select>
+                <label class="btn-sm"><input type="checkbox" id="p17PersonalFav" /> 仅看收藏</label>
+              </div>
+              <div id="p17PersonalList" class="lib-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <dialog id="p17BibtexDlg" style="max-width:640px;width:90%;border-radius:12px;border:1px solid #d9e0ec;padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>BibTeX 导出结果</strong>
+            <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">关闭</button>
+          </div>
+          <textarea id="p17BibtexOut" readonly style="width:100%;height:240px;font-family:monospace;font-size:12px;"></textarea>
+        </dialog>
+      </div>
+    </div>
+  </div>
+
+  <script src="sidebar.js"></script>
+  <script src="dist/pdf17-browser.js"></script>
+  <script>
+    if (window.PDF17 && typeof window.PDF17.mountLibraryPage === 'function') {
+      window.PDF17.mountLibraryPage();
+    }
+  </script>
+<link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="models.css"><link rel="stylesheet" href="theme.css"><script type="module" src="models.js"></script><script defer src="theme.js"></script><link rel="stylesheet" href="library-work.css"></body>
+</html>

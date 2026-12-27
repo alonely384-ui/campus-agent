@@ -1,0 +1,1 @@
+(()=>{document.documentElement.classList.add('hj-page-ready');addEventListener('pageshow',()=>document.documentElement.classList.add('hj-page-ready'))})();

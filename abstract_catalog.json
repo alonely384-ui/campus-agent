@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "papers": {
+    "demo1": {
+      "title": "Attention Is All You Need",
+      "abstract": "Abstract The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English- to-German translation task, improving over the existing best results, including ensembles, by over 2 BLEU. On the WMT 2014 English-to-French translation task, our model est",
+      "source_record": "1706.03762v7.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo2": {
+      "title": "Language Models are Few-Shot Learners",
+      "abstract": "Abstract Recent work has demonstrated substantial gains on many NLP tasks and benchmarks by pre-training on a large corpus of text followed by ﬁne-tuning on a speciﬁc task. While typically task-agnostic in architecture, this method still requires task-speciﬁc ﬁne-tuning datasets of thousands or tens of thousands of examples. By contrast, humans can generally perform a new language task from only a few examples or from simple instructions – something which current NLP systems still largely struggle to do. Here we show that scaling up language models greatly improves task-agnostic, few-shot performance, sometimes even reaching competitiveness with prior state-of-the-art ﬁne- tuning approaches. Speciﬁcally, we train GPT-3, an autoregressive language model with 175 billion parameters, 10x more",
+      "source_record": "2005.14165v4.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo3": {
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "abstract": "Abstract We introduce a new language representa- tion model called BERT, which stands for Bidirectional Encoder Representations from Transformers. Unlike recent language repre- sentation models (Peters et al., 2018a; Rad- ford et al., 2018), BERT is designed to pre- train deep bidirectional representations from unlabeled text by jointly conditioning on both left and right context in all layers. As a re- sult, the pre-trained BERT model can be ﬁne- tuned with just one additional output layer to create state-of-the-art models for a wide range of tasks, such as question answering and language inference, without substantial task- speciﬁc architecture modiﬁcations. BERT is conceptually simple and empirically powerful. It obtains new state-of-the-art re- sults on eleven natural language processi",
+      "source_record": "N19-1423.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo4": {
+      "title": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
+      "abstract": "Abstract Transfer learning, where a model is first pre-trained on a data-rich task before being fine- tuned on a downstream task, has emerged as a powerful technique in natural language processing (NLP). The effectiveness of transfer learning has given rise to a diversity of approaches, methodology, and practice. In this paper, we explore the landscape of transfer learning techniques for NLP by introducing a unified framework that converts all text-based language problems into a text-to-text format. Our systematic study compares pre-training objectives, architectures, unlabeled data sets, transfer approaches, and other factors on dozens of language understanding tasks. By combining the insights from our exploration with scale and our new “Colossal Clean Crawled Corpus”, we achieve state-of",
+      "source_record": "1910.10683v4.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo5": {
+      "title": "Scaling Laws for Neural Language Models",
+      "abstract": "Abstract We study empirical scaling laws for language model performance on the cross-entropy loss. The loss scales as a power-law with model size, dataset size, and the amount of compute used for training, with some trends spanning more than seven orders of magnitude. Other architectural details such as network width or depth have minimal effects within a wide range. Simple equations govern the dependence of overﬁtting on model/dataset size and the dependence of training speed on model size. These relationships allow us to determine the optimal allocation of a ﬁxed compute budget. Larger models are signiﬁcantly more sample- efﬁcient, such that optimally compute-efﬁcient training involves training very large models on a relatively modest amount of data and stopping signiﬁcantly before conve",
+      "source_record": "2001.08361v1.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo6": {
+      "title": "Improving Language Understanding by Generative Pre-Training",
+      "abstract": "Abstract Natural language understanding comprises a wide range of diverse tasks such as textual entailment, question answering, semantic similarity assessment, and document classiﬁcation. Although large unlabeled text corpora are abundant, labeled data for learning these speciﬁc tasks is scarce, making it challenging for discriminatively trained models to perform adequately. We demonstrate that large gains on these tasks can be realized by generative pre-training of a language model on a diverse corpus of unlabeled text, followed by discriminative ﬁne-tuning on each speciﬁc task. In contrast to previous approaches, we make use of task-aware input transformations during ﬁne-tuning to achieve effective transfer while requiring minimal changes to the model architecture. We demonstrate the eff",
+      "source_record": "language_understanding_paper.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo7": {
+      "title": "Evaluating Large Language Models Trained on Code",
+      "abstract": "Abstract We introduce Codex, a GPT language model ﬁne- tuned on publicly available code from GitHub, and study its Python code-writing capabilities. A distinct production version of Codex powers GitHub Copilot. On HumanEval, a new evalua- tion set we release to measure functional correct- ness for synthesizing programs from docstrings, our model solves 28.8% of the problems, while GPT-3 solves 0% and GPT-J solves 11.4%. Fur- thermore, we ﬁnd that repeated sampling from the model is a surprisingly effective strategy for pro- ducing working solutions to difﬁcult prompts. Us- ing this method, we solve 70.2% of our problems with 100 samples per problem. Careful investiga- tion of our model reveals its limitations, including difﬁculty with docstrings describing long chains of operations and wit",
+      "source_record": "2107.03374v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo8": {
+      "title": "LLaMA: Open and Efficient Foundation Language Models",
+      "abstract": "Abstract We introduce LLaMA, a collection of founda- tion language models ranging from 7B to 65B parameters. We train our models on trillions of tokens, and show that it is possible to train state-of-the-art models using publicly available datasets exclusively, without resorting to proprietary and inaccessible datasets. In particular, LLaMA-13B outperforms GPT-3 (175B) on most benchmarks, and LLaMA-65B is competitive with the best models, Chinchilla- 70B and PaLM-540B. We release all our models to the research community1. 1",
+      "source_record": "333078981_693988129081760_4712707815225756708_n.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo9": {
+      "title": "Training language models to follow instructions with human feedback",
+      "abstract": "Abstract Making language models bigger does not inherently make them better at following a user’s intent. For example, large language models can generate outputs that are untruthful, toxic, or simply not helpful to the user. In other words, these models are not aligned with their users. In this paper, we show an avenue for aligning language models with user intent on a wide range of tasks by ﬁne-tuning with human feedback. Starting with a set of labeler-written prompts and prompts submitted through the OpenAI API, we collect a dataset of labeler demonstrations of the desired model behavior, which we use to ﬁne-tune GPT-3 using supervised learning. We then collect a dataset of rankings of model outputs, which we use to further ﬁne-tune this supervised model using reinforcement learning from",
+      "source_record": "2203.02155v1.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo10": {
+      "title": "Layer Normalization",
+      "abstract": "Abstract Training state-of-the-art, deep neural networks is computationally expensive. One way to reduce the training time is to normalize the activities of the neurons. A recently introduced technique called batch normalization uses the distribution of the summed input to a neuron over a mini-batch of training cases to compute a mean and variance which are then used to normalize the summed input to that neuron on each training case. This signiﬁcantly reduces the training time in feed- forward neural networks. However, the effect of batch normalization is dependent on the mini-batch size and it is not obvious how to apply it to recurrent neural net- works. In this paper, we transpose batch normalization into layer normalization by computing the mean and variance used for normalization from",
+      "source_record": "1607.06450v1.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo11": {
+      "title": "BLOOM: A 176B-Parameter Open-Access Multilingual Language Model",
+      "abstract": "Teven Le Scao, Angela Fan, Christopher Akiki, Ellie Pavlick, Suzana Ili´c, Daniel Hesslow, Roman Castagné, Alexandra Sasha Luccioni, Fran¸cois Yvon, Matthias Gallé, Jonathan Tow, Alexander M. Rush, Stella Biderman, Albert Webson, Pawan Sasanka Ammanamanchi, Thomas Wang, Benoˆıt Sagot, Niklas Muennighoff, Albert Villanova del Moral, Olatunji Ruwase, Rachel Bawden, Stas Bekman, Angelina McMillan-Major, Thomas Wolf, Iz Beltagy, Huu Nguyen, Lucile Saulnier, Samson Tan, Pedro Ortiz Suarez, Victor Sanh, Hugo Lauren¸con, Yacine Jernite, Julien Launay, Margaret Aaron Gokaslan, Adi Simhi, Aitor Soroa, Albert Villanova del Moral, Alexandra Sasha Luccioni, Alham Fikri Aji, Amit Alfassy, Angelina McMillan-Major, Anna Rogers, Ariel Kreisberg Nitzav, Canwen Xu, Chenghao Mou, Chris Emezue, Christopher Ak",
+      "source_record": "2211.05100v4.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo12": {
+      "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+      "abstract": "Abstract We explore how generating a chain of thought—a series of intermediate reasoning steps—signiﬁcantly improves the ability of large language models to perform complex reasoning. In particular, we show how such reasoning abilities emerge naturally in sufﬁciently large language models via a simple method called chain-of- thought prompting, where a few chain of thought demonstrations are provided as exemplars in prompting. Experiments on three large language models show that chain-of-thought prompting improves performance on a range of arithmetic, commonsense, and symbolic reasoning tasks. The empirical gains can be striking. For instance, prompting a PaLM 540B with just eight chain-of-thought exemplars achieves state-of-the-art accuracy on the GSM8K benchmark of math word problems, sur",
+      "source_record": "2201.11903v6.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo13": {
+      "title": "Llama 2: Open Foundation and Fine-Tuned Chat Models",
+      "abstract": "Abstract In this work, we develop and release Llama 2, a collection of pretrained and fine-tuned large language models (LLMs) ranging in scale from 7 billion to 70 billion parameters. Our fine-tuned LLMs, called Llama 2-Chat, are optimized for dialogue use cases. Our models outperform open-source chat models on most benchmarks we tested, and based on our human evaluations for helpfulness and safety, may be a suitable substitute for closed- source models. We provide a detailed description of our approach to fine-tuning and safety improvements of Llama 2-Chat in order to enable the community to build on our work and contribute to the responsible development of LLMs. ∗Equal contribution, corresponding authors: {tscialom, htouvron}@meta.com †Second author Contributions for all the authors can",
+      "source_record": "2307.09288v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo14": {
+      "title": "Proximal Policy Optimization Algorithms",
+      "abstract": "Abstract We propose a new family of policy gradient methods for reinforcement learning, which al- ternate between sampling data through interaction with the environment, and optimizing a “surrogate” objective function using stochastic gradient ascent. Whereas standard policy gra- dient methods perform one gradient update per data sample, we propose a novel objective function that enables multiple epochs of minibatch updates. The new methods, which we call proximal policy optimization (PPO), have some of the beneﬁts of trust region policy optimiza- tion (TRPO), but they are much simpler to implement, more general, and have better sample complexity (empirically). Our experiments test PPO on a collection of benchmark tasks, includ- ing simulated robotic locomotion and Atari game playing, and",
+      "source_record": "1707.06347v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo15": {
+      "title": "Switch Transformers: Scaling to Trillion Parameter Models with Simple and Eﬃcient Sparsity",
+      "abstract": "Abstract In deep learning, models typically reuse the same parameters for all inputs. Mixture of Experts (MoE) models defy this and instead select diﬀerent parameters for each in- coming example. The result is a sparsely-activated model—with an outrageous number of parameters—but a constant computational cost. However, despite several notable suc- cesses of MoE, widespread adoption has been hindered by complexity, communication costs, and training instability. We address these with the introduction of the Switch Transformer. We simplify the MoE routing algorithm and design intuitive improved models with reduced communication and computational costs. Our proposed training techniques mitigate the instabilities, and we show large sparse models may be trained, for the ﬁrst time, with lower pre",
+      "source_record": "2101.03961v3.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo16": {
+      "title": "FlashAttention: Fast and Memory-Eﬃcient Exact Attention with IO-Awareness",
+      "abstract": "Abstract Transformers are slow and memory-hungry on long sequences, since the time and memory complexity of self-attention are quadratic in sequence length. Approximate attention methods have attempted to address this problem by trading oﬀmodel quality to reduce the compute complexity, but often do not achieve wall-clock speedup. We argue that a missing principle is making attention algorithms IO- aware—accounting for reads and writes between levels of GPU memory. We propose FlashAttention, an IO-aware exact attention algorithm that uses tiling to reduce the number of memory reads/writes between GPU high bandwidth memory (HBM) and GPU on-chip SRAM. We analyze the IO complexity of FlashAttention, showing that it requires fewer HBM accesses than standard attention, and is optimal for a range",
+      "source_record": "2205.14135v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo17": {
+      "title": "GPT-4 Technical Report",
+      "abstract": "Abstract We report the development of GPT-4, a large-scale, multimodal model which can accept image and text inputs and produce text outputs. While less capable than humans in many real-world scenarios, GPT-4 exhibits human-level performance on various professional and academic benchmarks, including passing a simulated bar exam with a score around the top 10% of test takers. GPT-4 is a Transformer- based model pre-trained to predict the next token in a document. The post-training alignment process results in improved performance on measures of factuality and adherence to desired behavior. A core component of this project was developing infrastructure and optimization methods that behave predictably across a wide range of scales. This allowed us to accurately predict some aspects of GPT-4’s",
+      "source_record": "2303.08774v6.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo18": {
+      "title": "Learning Transferable Visual Models From Natural Language Supervision",
+      "abstract": "Abstract State-of-the-art computer vision systems are trained to predict a ﬁxed set of predetermined object categories. This restricted form of super- vision limits their generality and usability since additional labeled data is needed to specify any other visual concept. Learning directly from raw text about images is a promising alternative which leverages a much broader source of supervision. We demonstrate that the simple pre-training task of predicting which caption goes with which im- age is an efﬁcient and scalable way to learn SOTA image representations from scratch on a dataset of 400 million (image, text) pairs collected from the internet. After pre-training, natural language is used to reference learned visual concepts (or describe new ones) enabling zero-shot transfer of the mo",
+      "source_record": "2103.00020v1.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo19": {
+      "title": "AN IMAGE IS WORTH 16X16 WORDS: TRANSFORMERS FOR IMAGE RECOGNITION AT SCALE",
+      "abstract": "While the Transformer architecture has become the de-facto standard for natural language processing tasks, its applications to computer vision remain limited. In vision, attention is either applied in conjunction with convolutional networks, or used to replace certain components of convolutional networks while keeping their overall structure in place. We show that this reliance on CNNs is not necessary and a pure transformer applied directly to sequences of image patches can perform very well on image classiﬁcation tasks. When pre-trained on large amounts of data and transferred to multiple mid-sized or small image recognition benchmarks (ImageNet, CIFAR-100, VTAB, etc.), Vision Transformer (ViT) attains excellent results compared to state-of-the-art convolutional networks while requiring",
+      "source_record": "2010.11929v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo20": {
+      "title": "Emergent Abilities of Large Language Models",
+      "abstract": "Abstract Scaling up language models has been shown to predictably improve performance and sample eﬃciency on a wide range of downstream tasks. This paper instead discusses an unpredictable phenomenon that we refer to as emergent abilities of large language models. We consider an ability to be emergent if it is not present in smaller models but is present in larger models. Thus, emergent abilities cannot be predicted simply by extrapolating the performance of smaller models. The existence of such emergence raises the question of whether additional scaling could potentially further expand the range of capabilities of language models. 1",
+      "source_record": "2206.07682v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo21": {
+      "title": "Mistral 7B",
+      "abstract": "Abstract We introduce Mistral 7B, a 7–billion-parameter language model engineered for superior performance and efficiency. Mistral 7B outperforms the best open 13B model (Llama 2) across all evaluated benchmarks, and the best released 34B model (Llama 1) in reasoning, mathematics, and code generation. Our model leverages grouped-query attention (GQA) for faster inference, coupled with sliding window attention (SWA) to effectively handle sequences of arbitrary length with a reduced inference cost. We also provide a model fine-tuned to follow instructions, Mistral 7B – Instruct, that surpasses Llama 2 13B – chat model both on human and automated benchmarks. Our models are released under the Apache 2.0 license. Code: https://github.com/mistralai/mistral-src Webpage: https://mistral.ai/news/an",
+      "source_record": "2310.06825v1.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo22": {
+      "title": "GLM-130B: AN OPEN BILINGUAL PRE-TRAINED",
+      "abstract": "We introduce GLM-130B, a bilingual (English and Chinese) pre-trained language model with 130 billion parameters. It is an attempt to open-source a 100B-scale model at least as good as GPT-3 (davinci) and unveil how models of such a scale can be successfully pre-trained. Over the course of this effort, we face numer- ous unexpected technical and engineering challenges, particularly on loss spikes and divergence. In this paper, we introduce the training process of GLM-130B including its design choices, training strategies for both efficiency and stabil- ity, and engineering efforts. The resultant GLM-130B model offers significant outperformance over GPT-3 175B (davinci) on a wide range of popular English benchmarks while the performance advantage is not observed in OPT-175B and BLOOM-176B. I",
+      "source_record": "2210.02414v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo23": {
+      "title": "ZeRO: Memory Optimizations Toward Training Trillion Parameter Models",
+      "abstract": "Abstract Large deep learning models oﬀer signiﬁcant accuracy gains, but training billions to trillions of parameters is challenging. Existing solutions such as data and model parallelisms exhibit funda- mental limitations to ﬁt these models into limited device memory, while obtaining computation, communication and development eﬃciency. We develop a novel solution, Zero Redundancy Optimizer (ZeRO), to optimize memory, vastly improving training speed while increasing the model size that can be eﬃciently trained. ZeRO eliminates memory redundancies in data- and model-parallel training while retaining low communication volume and high computational granularity, allowing us to scale the model size proportional to the number of devices with sustained high eﬃciency. Our analysis on memory require",
+      "source_record": "1910.02054v3.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo24": {
+      "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
+      "abstract": "Abstract While large-scale unsupervised language models (LMs) learn broad world knowl- edge and some reasoning skills, achieving precise control of their behavior is difficult due to the completely unsupervised nature of their training. Existing methods for gaining such steerability collect human labels of the relative quality of model generations and fine-tune the unsupervised LM to align with these prefer- ences, often with reinforcement learning from human feedback (RLHF). However, RLHF is a complex and often unstable procedure, first fitting a reward model that reflects the human preferences, and then fine-tuning the large unsupervised LM using reinforcement learning to maximize this estimated reward without drifting too far from the original model. In this paper we introduce a new par",
+      "source_record": "2305.18290v3.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo25": {
+      "title": "On Layer Normalization in the Transformer Architecture",
+      "abstract": "Abstract The Transformer is widely used in natural lan- guage processing tasks. To train a Transformer however, one usually needs a carefully designed learning rate warm-up stage, which is shown to be crucial to the ﬁnal performance but will slow down the optimization and bring more hyper- parameter tunings. In this paper, we ﬁrst study theoretically why the learning rate warm-up stage is essential and show that the location of layer nor- malization matters. Speciﬁcally, we prove with mean ﬁeld theory that at initialization, for the original-designed Post-LN Transformer, which places the layer normalization between the resid- ual blocks, the expected gradients of the parame- ters near the output layer are large. Therefore, us- ing a large learning rate on those gradients makes the training",
+      "source_record": "2002.04745v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo26": {
+      "title": "LORA: LOW-RANK ADAPTATION OF LARGE LAN- GUAGE MODELS",
+      "abstract": "An important paradigm of natural language processing consists of large-scale pre- training on general domain data and adaptation to particular tasks or domains. As we pre-train larger models, full ﬁne-tuning, which retrains all model parameters, becomes less feasible. Using GPT-3 175B as an example – deploying indepen- dent instances of ﬁne-tuned models, each with 175B parameters, is prohibitively expensive. We propose Low-Rank Adaptation, or LoRA, which freezes the pre- trained model weights and injects trainable rank decomposition matrices into each layer of the Transformer architecture, greatly reducing the number of trainable pa- rameters for downstream tasks. Compared to GPT-3 175B ﬁne-tuned with Adam, LoRA can reduce the number of trainable parameters by 10,000 times and the GPU memo",
+      "source_record": "2106.09685v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo27": {
+      "title": "RWKV: Reinventing RNNs for the Transformer Era",
+      "abstract": "Abstract Transformers have revolutionized almost all natural language processing (NLP) tasks but suffer from memory and computational com- plexity that scales quadratically with sequence length. In contrast, recurrent neural networks (RNNs) exhibit linear scaling in memory and computational requirements but struggle to match the same performance as Transformers due to limitations in parallelization and scala- bility. We propose a novel model architecture, Receptance Weighted Key Value (RWKV), that combines the efficient parallelizable training of transformers with the efficient inference of RNNs. Our approach leverages a linear attention mech- anism and allows us to formulate the model as either a Transformer or an RNN, thus paralleliz- ing computations during training and maintains consta",
+      "source_record": "2305.13048v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo28": {
+      "title": "DeepSeek-V3 Technical Report",
+      "abstract": "Abstract We present DeepSeek-V3, a strong Mixture-of-Experts (MoE) language model with 671B total parameters with 37B activated for each token. To achieve efficient inference and cost-effective training, DeepSeek-V3 adopts Multi-head Latent Attention (MLA) and DeepSeekMoE architec- tures, which were thoroughly validated in DeepSeek-V2. Furthermore, DeepSeek-V3 pioneers an auxiliary-loss-free strategy for load balancing and sets a multi-token prediction training objective for stronger performance. We pre-train DeepSeek-V3 on 14.8 trillion diverse and high-quality tokens, followed by Supervised Fine-Tuning and Reinforcement Learning stages to fully harness its capabilities. Comprehensive evaluations reveal that DeepSeek-V3 outperforms other open-source models and achieves performance compara",
+      "source_record": "2412.19437v1.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo29": {
+      "title": "The Llama 3 Herd of Models",
+      "abstract": "1A detailed contributor list can be found in the appendix of this paper. Modern artificial intelligence (AI) systems are powered by foundation models. This paper presents a new set of foundation models, called Llama 3. It is a herd of language models that natively support multilinguality, coding, reasoning, and tool usage. Our largest model is a dense Transformer with 405B parameters and a context window of up to 128K tokens. This paper presents an extensive empirical evaluation of Llama 3. We find that Llama 3 delivers comparable quality to leading language models such as GPT-4 on a plethora of tasks. We publicly release Llama 3, including pre-trained and post-trained versions of the 405B parameter language model and our Llama Guard 3 model for input and output safety. The paper also pres",
+      "source_record": "2407.21783v3.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo30": {
+      "title": "Robust Speech Recognition via Large-Scale Weak Supervision",
+      "abstract": "Abstract We study the capabilities of speech processing systems trained simply to predict large amounts of transcripts of audio on the internet. When scaled to 680,000 hours of multilingual and multitask supervision, the resulting models generalize well to standard benchmarks and are often competitive with prior fully supervised results but in a zero- shot transfer setting without the need for any ﬁne- tuning. When compared to humans, the models approach their accuracy and robustness. We are releasing models and inference code to serve as a foundation for further work on robust speech processing.",
+      "source_record": "2212.04356v1.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo31": {
+      "title": "Visual Instruction Tuning",
+      "abstract": "Abstract Instruction tuning large language models (LLMs) using machine-generated instruction-following data has been shown to improve zero-shot capabilities on new tasks, but the idea is less explored in the multimodal field. We present the first attempt to use language-only GPT-4 to generate multimodal language-image instruction-following data. By instruction tuning on such generated data, we in- troduce LLaVA: Large Language and Vision Assistant, an end-to-end trained large multimodal model that connects a vision encoder and an LLM for general- purpose visual and language understanding. To facilitate future research on visual instruction following, we construct two evaluation benchmarks with diverse and challenging application-oriented tasks. Our experiments show that LLaVA demon- strate",
+      "source_record": "2304.08485v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo32": {
+      "title": "QLORA: Efficient Finetuning of Quantized LLMs",
+      "abstract": "Abstract We present QLORA, an efficient finetuning approach that reduces memory us- age enough to finetune a 65B parameter model on a single 48GB GPU while preserving full 16-bit finetuning task performance. QLORA backpropagates gradi- ents through a frozen, 4-bit quantized pretrained language model into Low Rank Adapters (LoRA). Our best model family, which we name Guanaco, outperforms all previous openly released models on the Vicuna benchmark, reaching 99.3% of the performance level of ChatGPT while only requiring 24 hours of finetuning on a single GPU. QLORA introduces a number of innovations to save memory without sacrificing performance: (a) 4-bit NormalFloat (NF4), a new data type that is information theoretically optimal for normally distributed weights (b) Double Quantization to r",
+      "source_record": "2305.14314v1.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo33": {
+      "title": "Instruction Pre-Training: Language Models are Supervised Multitask Learners",
+      "abstract": "Abstract Unsupervised multitask pre-training has been the critical method behind the recent success of language models (LMs). However, super- vised multitask learning still holds significant promise, as scaling it in the post-training stage trends towards better generalization. In this paper, we explore supervised multitask pre- training by proposing Instruction Pre-Training, a framework that scalably augments massive raw corpora with instruction-response pairs to pre-train LMs. The instruction-response pairs are generated by an efficient instruc- tion synthesizer built on open-source mod- els. In our experiments, we synthesize 200M instruction-response pairs covering 40+ task categories to verify the effectiveness of In- struction Pre-Training. In pre-training from scratch, Instruction Pr",
+      "source_record": "2406.14491v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo34": {
+      "title": "Qwen2.5 Technical Report",
+      "abstract": "Abstract In this report, we introduce Qwen2.5, a comprehensive series of large language models (LLMs) designed to meet diverse needs. Compared to previous iterations, Qwen 2.5 has been significantly improved during both the pre-training and post-training stages. In terms of pre-training, we have scaled the high-quality pre-training datasets from the previous 7 trillion tokens to 18 trillion tokens. This provides a strong foundation for common sense, expert knowledge, and reasoning capabilities. In terms of post-training, we implement intricate supervised finetuning with over 1 million samples, as well as multistage reinforcement learning, including offline learning DPO and online learning GRPO. Post-training techniques significantly enhance human preference, and notably improve long text g",
+      "source_record": "2412.15115v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo35": {
+      "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+      "abstract": "Abstract General reasoning represents a long-standing and formidable challenge in artificial intelli- gence. Recent breakthroughs, exemplified by large language models (LLMs) (Brown et al., 2020; OpenAI, 2023) and chain-of-thought prompting (Wei et al., 2022b), have achieved con- siderable success on foundational reasoning tasks. However, this success is heavily contingent upon extensive human-annotated demonstrations, and models’ capabilities are still insuffi- cient for more complex problems. Here we show that the reasoning abilities of LLMs can be incentivized through pure reinforcement learning (RL), obviating the need for human-labeled reasoning trajectories. The proposed RL framework facilitates the emergent development of advanced reasoning patterns, such as self-reflection, verific",
+      "source_record": "2501.12948v2.pdf",
+      "source_kind": "existing_local_metadata"
+    },
+    "demo36": {
+      "title": "Understanding Deep Learning",
+      "abstract": "The most recent version of this document can be found at http://udlbook.com. Copyright in this work has been licensed exclusively to The MIT Press, https://mitpress.mit.edu, which released the final version to the public in December 2023. Inquiries regarding rights should be addressed to the MIT Press, Rights & Permissions This work is subject to a Creative Commons CC-BY-NC-ND license. I would really appreciate help improving this document. No detail too small! Please contact me with suggestions, factual inaccuracies, ambiguities, questions, and errata via github or by",
+      "source_record": "UnderstandingDeepLearning_02_09_26_C.pdf",
+      "source_kind": "existing_local_metadata"
+    }
+  }
+}

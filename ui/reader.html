@@ -1,0 +1,4281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><script src="shared.js"></script><script src="public-reader.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>论文阅读页 · 科研小助手</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<!--
+  1.3.2 论文阅读页：左侧章节树 + 右侧 PDF 正文 + 正文 [n] 引用跳转到 References。
+  为什么不用现成的 pdf.js viewer.html：
+    那个整页应用带着工具栏/侧栏/演示页面，改造成本比自写高；我们只要"渲染 + 文本层定位"。
+  为什么 pdf.js 放本地 vendor/（不引 CDN）：
+    评审现场可能断网，CDN 一挂阅读页就白屏。vendor/pdfjs/ 里是 pdfjs-dist 3.11.174 的 legacy 构建，
+    老一点的浏览器也能跑。
+-->
+<link rel="stylesheet" href="design-system.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* 本页局部变量 = 全站 design-system.css 语义变量的别名（方案 A）。
+     页面里 42 处 var(--blue) / var(--line) / var(--muted) 一处不改，
+     但色值来源统一到设计系统。 */
+  :root {
+    --blue: var(--brand);
+    --blue-soft: var(--blue-50);
+    --line: var(--border-color);
+    --muted: var(--text-muted);
+    --bg: var(--bg-page);
+    /* 语义色集中命名，避免同一含义的色值在正文里散落 */
+    --ink: var(--text-primary);        /* 正文色 */
+    --ink-2: var(--text-secondary);    /* 次级正文 */
+    --ink-3: var(--text-muted);        /* 说明文字 */
+    --ink-4: var(--text-subtle);       /* 极淡：页码、占位 */
+    --surface: var(--bg-surface);
+    --surface-2: var(--bg-surface-2);
+    --surface-3: var(--bg-muted);
+    --hover-bg: var(--bg-hover);
+    --accent-ref: var(--purple-700);   /* 参考文献条目的紫 */
+    --accent-ref-bg: var(--purple-50);
+    --accent-ref-line: var(--purple-200);
+    --accent-ref-hover: var(--purple-100);
+    --accent-green: var(--green-600);           /* 单栏标识绿 */
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* ---------- 顶栏 ---------- */
+  header.topbar {
+    flex: 0 0 auto; height: 54px; display: flex; align-items: center; gap: 10px;
+    padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 30;
+  }
+  .back {
+    color: var(--muted); text-decoration: none; font-size: 13px; padding: 7px 10px;
+    border: 1px solid var(--line); border-radius: 8px; white-space: nowrap; background: var(--surface);
+  }
+  .back:hover { color: var(--blue); border-color: var(--blue); }
+  .doc { min-width: 0; flex: 1; }
+  .doc .t { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; }
+  .doc .s { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; margin-top: 2px; }
+  .tools { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .tools select, .tools input {
+    font-size: 12px; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--surface); color: var(--ink-2); outline: none;
+  }
+  .tools select { max-width: 210px; }
+  .tools input { width: 56px; text-align: center; }
+  .tools input:focus, .tools select:focus { border-color: var(--blue); }
+  .icon-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px;
+    border-radius: 8px; padding: 6px 9px; cursor: pointer; line-height: 1;
+  }
+  .icon-btn:hover { border-color: var(--blue); color: var(--blue); }
+  .icon-btn:active { background: var(--blue-soft); }
+  /* 视图模式（适合宽度 / 100% / 双页）：当前那档高亮 */
+  .icon-btn.on { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+  .viewmodes { display: flex; gap: 4px; }
+  .viewmodes .icon-btn { font-size: 11px; padding: 5px 7px; }
+  .pager { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  /* ---------- 主体：左侧章节树 + 右侧正文 ---------- */
+  #stage { flex: 1 1 auto; display: flex; min-height: 0; position: relative; }
+  aside#sidebar {
+    flex: 0 0 272px; width: 272px; background: var(--surface); border-right: 1px solid var(--line);
+    overflow-y: auto; padding: 12px; z-index: 20;
+  }
+  #sidebar h2 {
+    font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .04em;
+    margin: 4px 0 8px; text-transform: uppercase;
+  }
+  #sidebar .abs {
+    font-size: 12px; line-height: 1.6; color: var(--ink-2); background: var(--surface-2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 14px;
+    max-height: 96px; overflow: hidden; cursor: pointer;
+  }
+  #sidebar .abs.open { max-height: none; }
+  #sidebar .abs .who { color: var(--blue); font-size: 11px; margin-bottom: 4px; }
+  nav#toc { display: flex; flex-direction: column; }
+  nav#toc a {
+    display: flex; gap: 6px; align-items: baseline; text-decoration: none;
+    color: var(--ink-2); font-size: 13px; line-height: 1.45; padding: 5px 8px;
+    border-radius: 6px; border-left: 2px solid transparent;
+  }
+  nav#toc a:hover { background: var(--hover-bg); }
+  nav#toc a.active { background: var(--blue-soft); color: var(--blue);
+                     border-left-color: var(--blue); font-weight: 600; }
+  nav#toc a .no { color: var(--muted); font-size: 11px; min-width: 18px; }
+  nav#toc a .pg { margin-left: auto; color: var(--ink-4); font-size: 11px; }
+  nav#toc a.lvl2 { padding-left: 22px; font-size: 12.5px; }
+  nav#toc a.lvl3 { padding-left: 36px; font-size: 12px; }
+  nav#toc a.refs { color: var(--accent-ref); }
+  /* 章节树改成可折叠的嵌套树：一级带 ▾，收起时只留一级（赛题 1.3.2 第 1 条） */
+  nav#toc .sec { display: flex; flex-direction: column; }
+  nav#toc .sec > .kids { display: flex; flex-direction: column; }
+  nav#toc .sec.collapsed > .kids { display: none; }
+  nav#toc .caret {
+    border: none; background: transparent; color: var(--ink-4); cursor: pointer;
+    font-size: 10px; line-height: 1; padding: 2px 3px; margin-right: 1px;
+    border-radius: 4px; flex: 0 0 auto;
+  }
+  nav#toc .caret:hover { background: var(--hover-bg); color: var(--blue); }
+  #tocEmpty { font-size: 12px; color: var(--ink-4); padding: 6px 8px; line-height: 1.6; }
+  #tocNote {
+    font-size: 11px; color: var(--ink-3); background: var(--surface-3); border-radius: 6px;
+    padding: 5px 8px; margin: 0 0 6px; line-height: 1.5;
+  }
+
+  /* ---------- 1.3.1 版式：徽章 + 面板 + 表格/公式清单 ---------- */
+  #layoutBadge { font-size: 11px; }
+  #layoutBadge.two { border-color: var(--accent-ref); color: var(--accent-ref); }
+  #layoutBadge.one { border-color: var(--accent-green); color: var(--accent-green); }
+  #layoutPanel {
+    position: fixed; top: 52px; right: 12px; z-index: 60; width: 230px;
+    max-height: 60vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: var(--shadow-lg); padding: 8px;
+  }
+  #layoutPanel[hidden] { display: none; }
+  #layoutPanel .hint { color: var(--muted); font-size: 11px; line-height: 1.5; padding: 2px 6px 6px; }
+  #layoutPanel .row {
+    display: flex; justify-content: space-between; gap: 8px; padding: 4px 6px;
+    border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--ink-2);
+  }
+  #layoutPanel .row:hover { background: var(--hover-bg); }
+  #layoutPanel .row .lab { color: var(--accent-ref); font-size: 11px; }
+  #layoutPanel .row .lab.one { color: var(--accent-green); }
+  #sidebar .list-head { display: flex; align-items: baseline; justify-content: space-between; }
+  #sidebar .list-head .cnt {
+    font-size: 11px; color: var(--ink-4); font-weight: 400; letter-spacing: 0; text-transform: none;
+  }
+  #sidebar .rlist { display: flex; flex-direction: column; margin-bottom: 14px; }
+  #sidebar .rlist a {
+    display: flex; gap: 6px; align-items: baseline; text-decoration: none; color: var(--ink-2);
+    font-size: 12px; line-height: 1.45; padding: 4px 8px; border-radius: 6px;
+  }
+  #sidebar .rlist a:hover { background: var(--hover-bg); }
+  #sidebar .rlist a .tag { color: var(--accent-ref); font-size: 11px; flex: 0 0 auto; }
+  #sidebar .rlist a .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sidebar .rlist a .pg { margin-left: auto; color: var(--ink-4); font-size: 11px; flex: 0 0 auto; }
+  #sidebar .rlist .empty { font-size: 11.5px; color: var(--ink-4); padding: 2px 8px 6px; }
+  /* 图表清单带缩略图：图是矢量时后端会退回「整页预览」，同样能看 */
+  #sidebar .rlist a.fig { align-items: flex-start; gap: 8px; padding: 6px 8px; }
+  #sidebar .rlist a.fig img {
+    width: 44px; height: 44px; flex: 0 0 auto; border-radius: 4px;
+    border: 1px solid var(--border-color); background: var(--surface); object-fit: cover;
+  }
+  #sidebar .rlist a.fig .cap { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  #sidebar .rlist a.fig .cap .txt { white-space: normal; line-height: 1.35; }
+  /* 摘要下面的一行快捷入口：章节树很长，表格/公式清单在侧栏底部，先给个"有 7 张表"的提示 */
+  #miniLists { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 10px; }
+  #miniLists a {
+    font-size: 11px; color: var(--accent-ref); background: var(--accent-ref-bg); border: 1px solid var(--accent-ref-line);
+    border-radius: 999px; padding: 2px 9px; text-decoration: none;
+  }
+  #miniLists a:hover { background: var(--accent-ref-hover); }
+  /* 从表格/公式清单跳过去：把整页圈一下，眼睛能立刻找到 */
+  .page.land { box-shadow: 0 0 0 3px var(--hl-land-ring), var(--shadow-xs); }
+
+  main#viewer {
+    flex: 1 1 auto; padding: 18px 16px 40px;
+    /* overflow-y: scroll 而不是 auto：竖滚动条一开始就占位，
+       否则"先算页宽 → 出现滚动条 → 可用宽度变窄"会多出一条横向溢出 */
+    overflow-y: scroll; overflow-x: auto;
+    overflow-anchor: none; /* Lazy text/highlight insertion must not move the cited page. */
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+    scroll-behavior: auto;
+  }
+  .page {
+    position: relative; background: var(--surface); box-shadow: var(--shadow-xs);
+    border-radius: 2px; overflow: hidden; flex: 0 0 auto;
+  }
+  .page > canvas { display: block; position: relative; z-index: 1; }
+  .page .pno {
+    position: absolute; right: 6px; bottom: 4px; font-size: 10px; color: var(--ink-4);
+    background: var(--bg-surface-translucent); padding: 0 4px; border-radius: 3px; pointer-events: none;
+  }
+  /* 文本层：透明文字叠在 canvas 上，只为"选中 + 引用定位"，视觉上不重影 */
+  .textLayer {
+    position: absolute; inset: 0; overflow: hidden; left: 0; top: 0;
+    opacity: 1; line-height: 1; pointer-events: none;
+  }
+  .textLayer > span {
+    position: absolute; white-space: pre; transform-origin: 0% 0%;
+    color: transparent; pointer-events: auto; cursor: text;
+  }
+  .textLayer span.cite {
+    color: transparent; background: var(--hl-cite); border-radius: 2px;
+    cursor: pointer;
+  }
+  .textLayer span.cite:hover { background: var(--hl-cite-hover); }
+  /* [38, 24, 15] 这种组合引用：每个数字各自可点，点谁跳谁 */
+  .textLayer span.cite-n {
+    color: transparent; background: var(--hl-cite); border-radius: 2px;
+    cursor: pointer;
+  }
+  .textLayer span.cite-n:hover { background: var(--hl-cite-n-hover); }
+  /* 作者-年份引用：[Ioffe and Szegedy, 2015]，点它按 姓氏+年份 找 References 条目 */
+  .textLayer span.cite-a {
+    color: transparent; background: var(--hl-author); border-radius: 2px;
+    cursor: pointer;
+  }
+  .textLayer span.cite-a:hover { background: var(--hl-author-hover); }
+  .textLayer span.cite-a.hit { background: var(--hl-author-hit); box-shadow: 0 0 0 2px var(--hl-author-ring); }
+  /* References 页上每条条目的 [n] 编号：点它跳回正文里第一次引用它的位置 */
+  .textLayer span.ref-link {
+    color: transparent; background: var(--hl-ref); border-radius: 2px;
+    cursor: pointer;
+  }
+  .textLayer span.ref-link:hover { background: var(--hl-ref-hover); }
+  /* 跳过去之后把目标行闪一下，眼睛才跟得上 */
+  .textLayer span.hit {
+    background: var(--hl-find);
+    box-shadow: 0 0 0 2px var(--hl-find-ring);
+    border-radius: 2px;
+  }
+  /* 全篇搜索高亮：独立图层 + pointer-events:none，不拦 textLayer 的选字和引用点击 */
+  .searchLayer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  .searchLayer mark {
+    position: absolute; border-radius: 2px; pointer-events: none;
+    background: var(--hl-find-text); mix-blend-mode: multiply;
+  }
+  .searchLayer mark.cur {
+    background: var(--hl-find-current);
+    box-shadow: inset 0 0 0 1.5px var(--hl-find-current-ring);
+  }
+  /* 引用出处高亮：写作助手点「读原文」跳过来时，把支撑那句话的原文段落涂黄。
+     z-index 比 searchLayer 高一层，两者同时出现（比如定位后又在页内搜词）时不打架。
+     配色与全文搜索统一为同一套黄色（design-system.css 的 --hl-claim 指向 --hl-find-text）。 */
+  .claimLayer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  .claimLayer .claimBox {
+    position: absolute; border-radius: 2px;
+    background: var(--hl-claim);
+    box-shadow: 0 0 0 1.5px var(--hl-claim-ring);
+    animation: claimPulse 1.1s ease-out 1;
+  }
+  /* hl=1 那条路：高亮是"指路"用的，点一下就撤，所以要能收点击 */
+  .claimLayer--hl { pointer-events: none; z-index: 4; }
+  .claimLayer--hl .claimBox { pointer-events: auto; cursor: pointer; }
+  .page.fast-preview { position: relative; background: #fff; box-shadow: var(--shadow-md); overflow: hidden; }
+  .fast-preview-img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .fast-preview-badge {
+    position: fixed; right: 16px; bottom: 16px; z-index: 45;
+    background: rgba(15, 23, 42, .80); color: #fff; font-size: 12px;
+    padding: 6px 12px; border-radius: 999px; pointer-events: none;
+    box-shadow: var(--shadow-md);
+  }
+  @keyframes claimPulse {
+    0%   { background: var(--hl-claim-hot); box-shadow: 0 0 0 5px var(--hl-claim-ring); }
+    100% { background: var(--hl-claim);     box-shadow: 0 0 0 1.5px var(--hl-claim-ring); }
+  }
+  /* 搜索条：浮在正文顶上，Ctrl+F 或点顶栏「找」呼出 */
+  #findBar {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 70;
+    display: flex; align-items: center; gap: 6px; padding: 7px 8px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: var(--shadow-lg);
+  }
+  #findBar[hidden] { display: none; }
+  #findBar input {
+    width: 224px; font-size: 13px; padding: 6px 9px; border: 1px solid var(--line);
+    border-radius: 8px; outline: none; color: var(--ink); background: var(--surface);
+  }
+  #findBar input:focus { border-color: var(--blue); }
+  #findCount { font-size: 12px; color: var(--muted); white-space: nowrap; min-width: 78px; }
+  #findCount.none { color: var(--danger); }
+  #findBar .icon-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); color: var(--ink-4); }
+
+  /* 返回原位置：从引用跳转跳到 References 后浮出来 */
+  #backJump {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: var(--gray-900); color: var(--text-inverse); border: none; font-size: 13px;
+    padding: 10px 16px; border-radius: 999px; cursor: pointer; z-index: 40;
+    box-shadow: var(--shadow-lg);
+  }
+  #backJump b { color: var(--blue-200); }
+  #backJump[hidden] { display: none; }
+
+  #scrim {
+    position: fixed; inset: 54px 0 0 0; background: var(--bg-overlay-soft); z-index: 15;
+    display: none;
+  }
+  #scrim.show { display: block; }
+
+  /* 浮层提示 */
+  #toast {
+    position: fixed; left: 50%; top: 68px; transform: translateX(-50%);
+    background: var(--bg-toast); color: var(--text-inverse); font-size: 13px; padding: 8px 14px;
+    border-radius: 8px; z-index: 50; transition: opacity .25s; pointer-events: none;
+  }
+  #toast[hidden] { display: none; }
+
+  /* 加载 / 空状态 */
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: var(--bg-page-translucent); z-index: 12; font-size: 13px; color: var(--muted);
+  }
+  #overlay[hidden] { display: none; }
+  .papers {
+    align-self: stretch; max-width: 720px; margin: 0 auto; display: flex;
+    flex-direction: column; gap: 8px;
+  }
+  .papers h2 { font-size: 15px; margin-bottom: 4px; }
+  .papers a {
+    display: flex; justify-content: space-between; gap: 10px; text-decoration: none;
+    color: var(--ink-2); font-size: 13px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px 12px;
+  }
+  .papers a:hover { border-color: var(--blue); color: var(--blue); }
+  .papers a span.pg { color: var(--ink-4); font-size: 12px; white-space: nowrap; }
+
+  /* ---------- 中文翻译（1.3.3）：右侧译文栏，可开可关 ---------- */
+  #transPane {
+    flex: 0 0 420px; width: 420px; background: var(--surface); border-left: 1px solid var(--line);
+    display: none; flex-direction: column; min-height: 0; z-index: 18;
+  }
+  #transPane.open { display: flex; }
+  #transHead {
+    display: flex; align-items: center; gap: 5px; padding: 8px 10px;
+    border-bottom: 1px solid var(--line); flex: 0 0 auto;
+  }
+  #transHead b { font-size: 13px; white-space: nowrap; }
+  #transStatus { font-size: 11px; color: var(--muted); margin-right: auto; overflow: hidden;
+                 text-overflow: ellipsis; white-space: nowrap; }
+  #transBody {
+    flex: 1 1 auto; overflow-y: scroll; padding: 14px 16px 28px;
+    font-size: 13.5px; line-height: 1.85; color: var(--ink);
+  }
+  /* 译文栏底部页码：显示上面这一屏译文对应的原文页码 */
+  #transFoot {
+    flex: 0 0 auto; border-top: 1px solid var(--line); background: var(--surface);
+    padding: 6px 10px; text-align: center; font-size: 11px; letter-spacing: .05em;
+    color: var(--ink-3); font-variant-numeric: tabular-nums; user-select: none;
+  }
+  #transBody h1, #transBody h2, #transBody h3 { font-size: 14px; margin: 14px 0 6px; }
+  #transBody h1 { font-size: 15px; }
+  #transBody p { margin: 0 0 10px; }
+  #transBody ul, #transBody ol { margin: 0 0 10px; padding-left: 20px; }
+  #transBody li { margin: 2px 0; }
+  #transBody code { background: var(--surface-3); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+  #transBody pre {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; overflow-x: auto; font-size: 12px; margin: 0 0 10px;
+  }
+  #transBody .tpage { border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 14px; }
+  #transBody .tpage:first-of-type { border-top: none; margin-top: 0; padding-top: 0; }
+  #transBody .tpage > .tno {
+    font-size: 10px; color: var(--ink-4); letter-spacing: .08em; margin-bottom: 6px;
+  }
+  #transBody .tempty { color: var(--ink-4); font-size: 12px; line-height: 1.7; }
+  /* 译文里的插图：点开是大图，中文说明在下面一行 */
+  #transBody .tfig { margin: 10px 0 14px; }
+  #transBody .tfig img {
+    display: block; max-width: 100%; height: auto; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--gray-50); cursor: zoom-in;
+  }
+  #transBody .tfig figcaption {
+    font-size: 11px; color: var(--ink-3); line-height: 1.6; margin-top: 6px;
+  }
+  #transBody .sel {
+    background: var(--blue-50); border: 1px solid var(--blue-100); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 14px;
+  }
+  #transBody .sel .src { font-size: 11px; color: var(--ink-3); margin-bottom: 6px; }
+  /* R13: paragraph alignment, local zoom and safe fallback */
+  #transBody .tpage [data-tp] { border-radius: 6px; padding: 2px 4px; margin-left: -4px; margin-right: -4px; transition: background .15s, box-shadow .15s; }
+  #transBody .tpage [data-tp].align-hit { background: var(--blue-50); box-shadow: 0 0 0 1px var(--blue-100); }
+  .textLayer span.r13ParaHit { background: var(--hl-cite); border-radius: 2px; }
+  #transBody .txformula { cursor: zoom-in; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; margin: 8px 0 12px; white-space: pre-wrap; }
+  #transBody .r13-fallback-badge { font-size: 11px; color: #b42318; margin: 0 0 6px; }
+  #r13MediaZoom { position: fixed; inset: 0; z-index: 80; background: rgba(10,16,28,.72); display: none; align-items: center; justify-content: center; padding: 24px; }
+  #r13MediaZoom.open { display: flex; }
+  #r13MediaZoom .r13zoom-box { max-width: min(94vw, 980px); max-height: 92vh; overflow: auto; background: var(--surface); color: var(--ink); border-radius: 12px; padding: 14px; box-shadow: var(--shadow-lg); }
+  #r13MediaZoom .r13zoom-box img { display: block; max-width: 100%; height: auto; cursor: zoom-in; transition: width .15s; }
+  #r13MediaZoom .r13zoom-box img.zoomed { width: 160%; max-width: none; }
+  #r13MediaZoom .r13zoom-formula { font: 18px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
+  #r13MediaZoom .r13zoom-formula.zoomed { font-size: 25px; }
+  #r13MediaZoom .r13zoom-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+
+  /* 划词翻译的小浮钮：选中正文里的一段话后浮在鼠标旁边 */
+  #selBtn {
+    position: fixed; z-index: 60; background: var(--gray-900); color: var(--text-inverse); border: none;
+    border-radius: 6px; font-size: 12px; padding: 6px 10px; cursor: pointer;
+    box-shadow: var(--shadow-lg);
+  }
+  #selBtn[hidden] { display: none; }
+
+  /* 悬停翻译（1.3.3.1）：鼠标停在英文句子上浮出的译文卡片。
+     白底对齐全站主题；z-index 比 #selBtn 高一档，但低于 toast。 */
+  #hoverCard {
+    position: fixed; z-index: 62; width: min(420px, calc(100vw - 24px));
+    max-height: min(360px, calc(100vh - 90px)); overflow: auto;
+    background: var(--surface); border: 1px solid var(--border-color); border-radius: 10px;
+    box-shadow: var(--shadow-lg); padding: 10px 12px;
+    font-size: 13px; color: var(--ink); line-height: 1.6;
+  }
+  #hoverCard[hidden] { display: none; }
+  #hoverCard .hc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  #hoverCard .hc-tag { font-size: 11px; color: var(--success); background: var(--success-bg);
+                       border-radius: 6px; padding: 1px 7px; }
+  #hoverCard .hc-pin, #hoverCard .hc-x {
+    border: none; background: var(--gray-150); color: var(--ink-2); border-radius: 6px;
+    font-size: 11px; padding: 2px 8px; cursor: pointer; line-height: 1.6;
+  }
+  #hoverCard .hc-pin { margin-left: auto; }
+  #hoverCard .hc-pin.on { background: var(--brand); color: var(--text-inverse); }
+  #hoverCard .hc-pin:hover, #hoverCard .hc-x:hover { background: var(--gray-200); }
+  #hoverCard .hc-pin.on:hover { background: var(--brand-active); }
+  #hoverCard .hc-src { font-size: 11.5px; color: var(--ink-3); margin-bottom: 6px;
+                       padding-left: 7px; border-left: 2px solid var(--border-color); }
+  #hoverCard .hc-out { color: var(--ink); }
+  #hoverCard .hc-out .tempty { color: var(--ink-4); }
+  #hoverCard .hc-out strong { color: var(--brand); }
+  /* 悬停中的句子给个淡淡的底色，让用户知道"译的是这一句" */
+  .textLayer span.hover-hit { background: var(--hl-hover); }
+  /* 悬停模式打开时，光标提示这块能悬停 */
+  #pages.hover-on .textLayer span { cursor: help; }
+
+  /* 窄屏：章节树变抽屉，顶栏减负 */
+  @media (max-width: 900px) {
+    aside#sidebar {
+      position: fixed; top: 54px; bottom: 0; left: 0; transform: translateX(-100%);
+      transition: transform .22s ease; box-shadow: var(--shadow-md);
+    }
+    aside#sidebar.open { transform: translateX(0); }
+    main#viewer { padding: 12px 8px 32px; gap: 12px; }
+    /* 窄屏上译文栏改成盖住半屏的浮层，不挤压 PDF */
+    #transPane.open {
+      position: fixed; top: 54px; bottom: 0; right: 0; width: min(92vw, 460px);
+      box-shadow: var(--shadow-lg);
+    }
+    .doc .t { font-size: 13px; }
+    .tools select { max-width: 120px; }
+  }
+  @media (max-width: 620px) {
+    .viewmodes { display: none; }
+    .tools select { display: none; }
+    header.topbar { gap: 6px; padding: 0 8px; }
+    .tools input { width: 44px; }
+    /* 390px 宽时顶栏塞不下"100%"和版式徽章，两个都压缩：徽章只留图形式短标签 */
+    #zoomLabel { display: none; }
+    #layoutBadge { font-size: 10px; padding: 5px 6px; }
+  }
+    #claimLocation {
+      position: fixed;
+      z-index: 40;
+      right: 16px;
+      bottom: 16px;
+      max-width: calc(100% - 32px);
+      padding: 8px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+    /* OCR 增强（OCR16-P4）：扫描页按更高 DPI 重识别，候选可对照、可显式采用 */
+    #enhPanel {
+      position: fixed;
+      z-index: 35;
+      right: 16px;
+      top: 62px;
+      width: min(460px, calc(100% - 32px));
+      max-height: calc(100% - 90px);
+      overflow: auto;
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+    #enhPanel[hidden] { display: none; }
+    #enhPanel .eh-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    #enhPanel .eh-head b { font-size: 13px; }
+    #enhPanel .eh-head .eh-sub { color: var(--muted); font-size: 11px; margin-right: auto; }
+    #enhPanel .eh-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    #enhPanel .eh-status { color: var(--muted); font-size: 12px; line-height: 1.6; margin-bottom: 6px; }
+    #enhPanel .eh-job { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
+    #enhPanel .eh-job .err { color: var(--bad, #c00); }
+    #enhPanel .eh-cand { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
+    #enhPanel .eh-cand .meta { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    #enhPanel .eh-cand .acts { display: flex; gap: 6px; }
+    #enhPanel .eh-compare { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 8px; }
+    #enhPanel .eh-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #enhPanel .eh-col { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-height: 200px; overflow: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.5; }
+    #enhPanel .eh-col h4 { margin: 0 0 4px; font-size: 11px; color: var(--muted); font-weight: 600; }
+    #enhPanel button.btn { border: 1px solid var(--line); background: var(--surface); color: var(--text-primary); border-radius: 6px; padding: 4px 9px; cursor: pointer; font-size: 12px; }
+    #enhPanel button.btn:hover { border-color: var(--blue); color: var(--blue); }
+    #enhPanel button.btn[disabled] { opacity: .5; cursor: default; }
+</style>
+<script src="r12-ui.js"></script><style>
+#pages .page>canvas{pointer-events:none}#pages .page .textLayer{z-index:2}header.topbar{height:auto;min-height:60px;padding:8px 14px;background:linear-gradient(110deg,#f4f0e6,#fff 47%,#edf3f6);border-bottom:2px solid #b29862;flex-wrap:wrap}
+.topbar .doc{min-width:160px}.topbar .tools{flex-wrap:wrap;flex:0 1 auto}
+#paperTitle{font:600 17px/1.35 Georgia,serif;color:#122f48}
+#paperFind{width:clamp(195px,18vw,330px);text-align:left;font:14px Georgia,serif;border-color:#a8bbc7;padding:9px}
+#paperHits{position:fixed;z-index:500;width:min(520px,92vw);max-height:48vh;overflow:auto;background:white;box-shadow:0 10px 35px #142d4730;border:1px solid #ccdae2;border-radius:10px}
+#paperHits button{display:block;text-align:left;font:15px/1.4 Georgia,serif;width:100%;padding:10px 14px;background:white;color:#183653;border:none;border-bottom:1px solid #edf1f4;cursor:pointer}
+#paperHits button:hover,#paperHits button:focus{background:#edf4f5}
+#paperHits small{display:block;color:#51737c;margin-top:3px}
+.topbar button{white-space:nowrap;min-width:max-content}#transToggle,#hoverToggle{padding:9px 11px;background:#e3eeef;color:#21575d;border-color:#bdd6d7}
+#transToggle.on,#hoverToggle.on{background:#15465a;color:white}
+#sidebar{background:#f9f8f3;border-right:1px solid #ded9ca;padding:16px}#sidebar h3{border-left:3px solid #b89a62;padding-left:8px;color:#183653}
+#viewer{background:#e7edf0}#transBody{font-size:15px;line-height:1.95}
+</style><link rel="stylesheet" href="shared.css"><style>
+/* Both reading themes share the D22 immersive entry. */
+html body.d22-theme-research.d22-ui-ready header.topbar #d22MoreWrap {display:inline-flex !important}
+#transBody {overflow-anchor:none}
+#transBody .tpage > .tno {display:block}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="back" href="reading.html" title="回到对话页">← 阅读中心</a>
+    <button id="treeToggle" class="icon-btn" title="展开/收起章节树">☰ 章节</button>
+    <div class="doc">
+      <div class="t" id="paperTitle">加载中…</div>
+      <div class="s" id="paperSub"></div>
+    </div>
+    <div class="tools">
+      <input type="search" id="paperFind" aria-label="搜索论文标题或编号" placeholder="英文标题或编号" autocomplete="off"><div id="paperHits" hidden></div><select hidden id="paperSelect" title="换一篇论文"></select>
+      <button class="icon-btn" id="transToggle" title="中文翻译 / 中英对比（1.3.3）">中英对照</button>
+      <button class="icon-btn" id="hoverToggle" title="悬停翻译：鼠标停在英文句子上自动出中文（1.3.3.1）">悬停翻译</button>
+      <button class="icon-btn" id="enhToggle" title="OCR 增强：扫描页按更高 DPI 重新识别（OCR16-P4）">增</button>
+      <input id="pageInput" type="number" min="1" value="1" title="跳到指定页，回车确认" />
+      <span class="pager" id="pageTotal">/ 0</span>
+      <button class="icon-btn" id="layoutBadge" title="原文版式：单栏 / 双栏（赛题 1.3.1）">版式</button>
+      <button class="icon-btn" id="findToggle" title="全篇搜索（Ctrl+F）">找</button>
+      <div class="viewmodes" role="group" aria-label="视图模式">
+        <button class="icon-btn on" id="viewFit" data-mode="fit" title="适合宽度（整栏铺满）">宽</button>
+        <button class="icon-btn" id="viewActual" data-mode="actual" title="实际大小 100%（公式/表格看原尺寸）">1:1</button>
+        <button class="icon-btn" id="viewTwo" data-mode="two" title="双页并排（对照图表用）">双页</button>
+        <button class="icon-btn" id="viewCol" data-mode="col" title="按栏看：双栏页放大到一栏宽，再点一次换栏">按栏</button>
+      </div>
+      <button class="icon-btn" id="zoomOut" title="缩小">−</button>
+      <span class="pager" id="zoomLabel">100%</span>
+      <button class="icon-btn" id="zoomIn" title="放大">+</button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <aside id="sidebar">
+      <h2>这篇论文</h2>
+      <div class="abs" id="absBox" title="点击展开/收起摘要"></div>
+      <div id="miniLists"></div>
+      <h2>章节</h2>
+      <nav id="toc"></nav>
+      <!-- 1.3.1「公式和表格的排版」：表格/公式分别是原文排好的，这里只做清单 + 一键定位 -->
+      <h2 class="list-head">表格 <span class="cnt" id="tblCount"></span></h2>
+      <div class="rlist" id="tblList"></div>
+      <h2 class="list-head">公式 <span class="cnt" id="fmlCount"></span></h2>
+      <div class="rlist" id="fmlList"></div>
+      <h2 class="list-head">图表 <span class="cnt" id="figCount"></span></h2>
+      <div class="rlist" id="figList"></div>
+    </aside>
+    <main id="viewer">
+      <div id="pages"></div>
+      <div id="overlay">正在加载 PDF…</div>
+    </main>
+    <!-- 1.3.3 中文翻译：默认收起；只显示当前页的译文（跟随翻页），底部标页码；「本页/全文」走 SSE 逐页出活，「对比」打开双向滚动同步 -->
+    <section id="transPane" aria-label="中文翻译">
+      <div id="transHead">
+        <b>译文</b>
+        <span id="transStatus">未翻译</span>
+        <button class="icon-btn" id="transPageBtn" title="翻译当前这一页">本页</button>
+        <button class="icon-btn" id="transAllBtn" title="翻译全文（默认跳过参考文献）">全文</button>
+        <button class="icon-btn" id="transSyncBtn" title="中英对比：拖动一侧，另一侧跟着走">对比</button>
+        <button class="icon-btn" id="transStopBtn" hidden title="停止翻译">停止</button>
+        <button class="icon-btn" id="transResumeBtn" hidden title="继续未完成的页">继续</button>
+        <button class="icon-btn" id="transRetryBtn" hidden title="重试失败或回退的页">重试</button>
+        <button class="icon-btn" id="transCloseBtn" title="关闭译文栏">×</button>
+      </div>
+      <div id="transBody"></div>
+      <div id="transFoot" aria-live="polite">第 1 页</div>
+    </section>
+  </div>
+  <div id="layoutPanel" hidden></div>
+  <div id="enhPanel" hidden>
+    <div class="eh-head">
+      <b>扫描件 OCR 增强</b>
+      <span class="eh-sub" id="enhSub"></span>
+      <button class="btn" id="enhClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="eh-row">
+      <button class="btn" id="enhCurrentBtn" type="button">增强当前页</button>
+      <button class="btn" id="enhWholeBtn" type="button">增强整篇</button>
+      <button class="btn" id="enhCancelBtn" type="button" hidden>取消任务</button>
+      <button class="btn" id="enhRefreshBtn" type="button">刷新</button>
+    </div>
+    <div class="eh-status" id="enhStatus">正在读取状态…</div>
+    <div id="enhJobs"></div>
+    <div id="enhCands"></div>
+    <div id="enhCompare" class="eh-compare" hidden></div>
+  </div>
+  <div id="scrim"></div>
+  <button id="backJump" hidden>↩ 返回第 <b id="backJumpPage">1</b> 页</button>
+  <button id="selBtn" hidden>译</button>
+  <!-- 悬停翻译（1.3.3.1）：鼠标停在英文句子上自动浮出中文，不需要选中 -->
+  <div id="hoverCard" hidden>
+    <div class="hc-head">
+      <span class="hc-tag">悬停翻译</span>
+      <button class="hc-pin" id="hoverPin" type="button" title="钉住这条译文，方便边看边对照">钉住</button>
+      <button class="hc-x" id="hoverClose" type="button" title="关闭（Esc）">×</button>
+    </div>
+    <div class="hc-src" id="hoverSrc"></div>
+    <div class="hc-out" id="hoverOut"></div>
+  </div>
+  <div id="claimLocation" role="status" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="findBar" hidden>
+    <input id="findInput" type="search" placeholder="全篇搜索（回车下一个）" autocomplete="off" spellcheck="false" />
+    <span id="findCount"></span>
+    <button class="icon-btn" id="findPrev" title="上一个（Shift+Enter）" disabled>‹</button>
+    <button class="icon-btn" id="findNext" title="下一个（Enter）" disabled>›</button>
+    <button class="icon-btn" id="findClose" title="关闭（Esc）">×</button>
+  </div>
+
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script src="citation-geometry.js?v=20261210"></script>
+<script>
+'use strict';
+
+// ---------- URL 参数：paper=文件名，page=页码（1 基，和聊天证据卡片一致） ----------
+const qs = new URLSearchParams(location.search);
+const PAPER = (qs.get('paper') || '').trim();
+window.addEventListener('pagehide',()=>{
+ if(PAPER && state.rendered.size) sessionStorage.setItem('hj3.activity','reading');
+ if(PAPER && state.rendered.size && window.top===window){
+ const item={file:PAPER,page:state.currentPage,total:state.numPages,time:Date.now()};
+ localStorage.setItem('hj3.reading',JSON.stringify(item));
+ localStorage.setItem('hj3.progress.'+PAPER,JSON.stringify(item));
+}
+});
+const START_PAGE = Math.max(1, parseInt(qs.get('page') || '1', 10) || 1);
+// 写作助手的「读原文」会带上正文引用这篇论文的那句话（q=...）。
+// 打开后自动在全文里搜它、跳到命中页并高亮——用户点进来看到的就是依据。
+const START_QUERY = (qs.get('q') || '').trim();
+// 服务端已经算好「这句话在原文哪一块」时，直接给矩形（PDF 页面坐标系，x0,y0,x1,y1）。
+// 这条比逐字搜索可靠得多：回译出来的英文未必是论文原话，整句常常搜不到；
+// 而矩形是拿实词密度滑窗在 PDF 里定位出来的，跟字面是否一致无关。
+const lensLines=qs.getAll('line').slice(0,24).map(s=>s.split(',').map(Number)).filter(r=>r.length===4&&r.every(Number.isFinite)&&r[2]>r[0]&&r[3]>r[1]);
+const START_RECT = (qs.get('rect') || '')
+  .split(',')
+  .map(v => parseFloat(v))
+  .filter(v => Number.isFinite(v));
+// hl=1：证据卡片点过来时走这条路。服务端没算矩形（或矩形太粗）的情况下，
+// 就按 q 里的证据原文自己在本页找那一段，整段涂黄并滚到视口中间；
+// 高亮只是「指路」，点一下即取消（用户 2026-11-16 的要求）。
+const START_HL = qs.get('hl') === '1';
+const STRICT_PAGE = qs.get('strictPage') === '1';
+
+const viewerEl = document.getElementById('viewer');
+const pagesEl = document.getElementById('pages');
+const overlayEl = document.getElementById('overlay');
+const tocEl = document.getElementById('toc');
+const titleEl = document.getElementById('paperTitle');
+const subEl = document.getElementById('paperSub');
+const pageInputEl = document.getElementById('pageInput');
+const pageTotalEl = document.getElementById('pageTotal');
+const zoomLabelEl = document.getElementById('zoomLabel');
+const paperSelectEl = document.getElementById('paperSelect');
+const sidebarEl = document.getElementById('sidebar');
+const scrimEl = document.getElementById('scrim');
+const claimLocationEl = document.getElementById('claimLocation');
+const toastEl = document.getElementById('toast');
+const backJumpEl = document.getElementById('backJump');
+const backJumpPageEl = document.getElementById('backJumpPage');
+const absBoxEl = document.getElementById('absBox');
+const transPaneEl = document.getElementById('transPane');
+const transBodyEl = document.getElementById('transBody');
+const transFootEl = document.getElementById('transFoot');
+const transStatusEl = document.getElementById('transStatus');
+const transToggleEl = document.getElementById('transToggle');
+const transPageBtnEl = document.getElementById('transPageBtn');
+const transAllBtnEl = document.getElementById('transAllBtn');
+const transSyncBtnEl = document.getElementById('transSyncBtn');
+const transStopBtnEl = document.getElementById('transStopBtn');
+const transCloseBtnEl = document.getElementById('transCloseBtn');
+const transResumeBtnEl = document.getElementById('transResumeBtn');
+const transRetryBtnEl = document.getElementById('transRetryBtn');
+const selBtnEl = document.getElementById('selBtn');
+const hoverToggleEl = document.getElementById('hoverToggle');
+const hoverCardEl = document.getElementById('hoverCard');
+const hoverSrcEl = document.getElementById('hoverSrc');
+const hoverOutEl = document.getElementById('hoverOut');
+const hoverPinEl = document.getElementById('hoverPin');
+const hoverCloseEl = document.getElementById('hoverClose');
+
+// 悬停翻译（1.3.3.1）的运行状态。定义必须早于下面所有用到它的监听器，
+// 否则 `const` 的暂时性死区会让第一次按 Esc 直接抛 ReferenceError。
+const HOVER_DELAY_MS = 450;
+const HOVER_MIN_CHARS = 20;    // 太短的（页眉、作者名、章节号）不译
+const HOVER_MAX_CHARS = 600;
+// 句子边界的搜索半径。没有这两个上限，落在标题/作者行上时会一路吞到整页。
+const HOVER_MAX_BACK = 300;
+const HOVER_MAX_FWD = 400;
+const hover = {
+  on: false,
+  timer: null,        // 悬停防抖：450ms 后才真的去译
+  hideTimer: null,    // 收起宽限：给鼠标挪进卡片留时间
+  cache: new Map(),   // 句子原文 -> 译文 markdown
+  seq: 0,             // 在途请求序号：回来时若已换了句子就丢弃
+  current: '',        // 当前卡片展示的句子
+  pinned: false,
+};
+const layoutBadgeEl = document.getElementById('layoutBadge');
+const layoutPanelEl = document.getElementById('layoutPanel');
+const enhToggleEl = document.getElementById('enhToggle');
+const enhPanelEl = document.getElementById('enhPanel');
+const enhSubEl = document.getElementById('enhSub');
+const enhStatusEl = document.getElementById('enhStatus');
+const enhJobsEl = document.getElementById('enhJobs');
+const enhCandsEl = document.getElementById('enhCands');
+const enhCompareEl = document.getElementById('enhCompare');
+const enhCurrentBtnEl = document.getElementById('enhCurrentBtn');
+const enhWholeBtnEl = document.getElementById('enhWholeBtn');
+const enhCancelBtnEl = document.getElementById('enhCancelBtn');
+const enhRefreshBtnEl = document.getElementById('enhRefreshBtn');
+const enhCloseEl = document.getElementById('enhClose');
+const tblListEl = document.getElementById('tblList');
+const fmlListEl = document.getElementById('fmlList');
+const tblCountEl = document.getElementById('tblCount');
+const fmlCountEl = document.getElementById('fmlCount');
+const figListEl = document.getElementById('figList');
+const figCountEl = document.getElementById('figCount');
+const miniListsEl = document.getElementById('miniLists');
+
+const state = {
+  pdf: null,
+  numPages: 0,
+  baseScale: 1,      // 按容器宽度算出来的"适合宽度"比例
+  zoom: 1,           // 用户缩放倍数
+  viewMode: 'fit',   // fit=适合宽度 / actual=实际大小(100%) / two=双页并排 / col=按栏看
+  layout: null,      // 后端 /paper/{f}/layout 的版式判定（单栏/双栏/混合 + 逐页栏范围）
+  colSide: 'left',   // 按栏看时在看左栏还是右栏
+  dims: [],          // 每页在 scale=1 时的宽高
+  rendered: new Map(), // pageNo -> {canvas, textLayer, task}
+  currentPage: 1,
+  refPage: null,     // 参考文献起始页（1 基），null = 这篇没解析到
+  backTo: null,      // 引用跳转前的 {page, top}
+  tocAnchors: [],
+  paperMeta: null,
+  citeIndex: new Map(),  // 引用编号 n -> 正文里第一次出现它的页码（惰性扫描后缓存）
+  citeOrigin: null,      // 最近一次从正文点进来的引用：{key, page, top}，供 References 条目跳回
+  authorIndex: new Map(), // "姓氏|年份" -> {page, needle}，作者-年份引用的惰性索引
+  tcCache: new Map(),   // 页码 -> Promise<text items>：全篇搜索和渲染共用一次文本解析
+  search: {
+    q: '',              // 当前查询词（已 trim）
+    matches: [],        // [{page, a, b}]：a/b 是该页拼串里的字符偏移
+    idx: -1,            // 当前命中下标（-1 = 没有）
+    texts: new Map(),   // 页码 -> {text, runs}：该页拼串 + 每个 text item 的偏移区间
+    scanId: 0,          // 扫描序号：新查询一来，旧扫描结果直接丢弃
+    navId: 0,           // 跳转序号：连按回车只认最后一次
+  },
+  claim: {
+    on: false,          // 证据段落高亮是否活着（点一下就灭）
+    box: null,          // 当前那块的 .claimBox，供 scrollToClaim 快速判断
+    hits: new Map(),    // 页码 -> {a, b} | null：证据句在该页拼串里的落点（null = 本页没有）
+    text: '',           // 用来匹配的证据原文
+    pendingScroll: false, // 初次打开时保持待滚动状态，resize/relayout 重渲后仍滚入视口
+    userScrolled: false,
+  },
+  trans: {
+    open: false,        // 译文栏是否展开
+    shownPage: 0,       // 译文栏此刻显示的是哪一页（跟随 state.currentPage）
+    sync: false,        // 中英对比：双向滚动同步
+    pages: new Map(),   // 页码（1 基）-> 译文 Markdown
+    meta: new Map(),    // 页码 -> {fallback, preservation, warning}
+    selHtml: '',        // 划词翻译结果（置顶显示）
+    running: false,     // 正在流式翻译
+    source: null,       // 当前 EventSource
+    pending: [],        // 暂停后待继续的页
+    failed: [],         // 校验回退/失败可重试的页
+    fallbackPages: new Set(),
+    align: new Map(),   // 页码 -> 段落对齐映射（仅本页）
+    alignMode: 'page',  // paragraph | page
+  },
+};
+
+// ---------- 小工具 ----------
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// ---------- OCR 增强（OCR16-P4）：扫描页按更高 DPI 重新识别 ----------
+// 只有用户显式点按钮才触发；结果作为候选保存，对照满意后点「采用」才切换，
+// 采用后重新载入阅读页，让结构、检索、引用与高亮坐标都用新版本。
+const enhUI = { open: false, status: null, timer: null, compare: null, busy: false };
+
+function enhBase() {
+  return `/paper/${encodeURIComponent(state.paperName || PAPER)}/ocr-enhance`;
+}
+
+async function enhFetch(path, opts) {
+  const r = await fetch(path, opts);
+  let data = {};
+  try { data = await r.json(); } catch (e) { /* 非 JSON */ }
+  if (!r.ok) throw new Error((data && data.detail) || `请求失败（${r.status}）`);
+  return data;
+}
+
+function enhResetForPaper() {
+  clearTimeout(enhUI.timer);
+  enhUI.timer = null;
+  enhUI.status = null;
+  enhUI.compare = null;
+  enhPanelEl.hidden = true;
+  enhUI.open = false;
+  enhCompareEl.hidden = true;
+}
+
+function enhStateLabel(s) {
+  return ({ queued: '排队中', running: '识别中', failed: '失败', cancelled: '已取消', completed: '已完成', done: '已完成' })[s] || s || '';
+}
+
+function enhActiveJobs() {
+  return ((enhUI.status && enhUI.status.jobs) || []).filter(j => j.state === 'queued' || j.state === 'running');
+}
+
+function enhRender(status) {
+  enhUI.status = status;
+  if (!status) return;
+  const cur = status.current || {};
+  const curDesc = cur.legacy ? '旧版基础识别' : `当前 DPI ${cur.dpi || status.base_dpi || '?'}`;
+  enhSubEl.textContent = `${curDesc} · 增强默认 ${status.default_dpi} DPI`;
+  const active = enhActiveJobs();
+  enhCancelBtnEl.hidden = !active.length;
+  enhCurrentBtnEl.disabled = enhUI.busy;
+  enhWholeBtnEl.disabled = enhUI.busy;
+  if (active.length) {
+    enhStatusEl.textContent = `${enhStateLabel(active[0].state)}：第 ${(active[0].pages || []).join('、') || '?'} 页，DPI ${active[0].dpi || '?'}`;
+  } else if ((status.jobs || []).some(j => j.state === 'failed')) {
+    enhStatusEl.textContent = '最近一次增强失败，旧版本仍在使用；可重试。';
+  } else {
+    enhStatusEl.textContent = '当前没有进行中的增强任务。点「增强当前页」或「增强整篇」按更高 DPI 重新识别。';
+  }
+  enhJobsEl.innerHTML = '';
+  (status.jobs || []).forEach(j => {
+    const div = document.createElement('div');
+    div.className = 'eh-job';
+    const label = enhStateLabel(j.state);
+    const err = j.error ? ` <span class="err">${escapeHtml(j.error)}</span>` : '';
+    div.innerHTML = `#${escapeHtml(String(j.id).slice(0, 8))} · ${escapeHtml(label)} · 第 ${(j.pages || []).join('、') || '?'} 页` +
+      ` · DPI ${escapeHtml(String(j.dpi || '?'))}${err}`;
+    enhJobsEl.appendChild(div);
+  });
+  enhCandsEl.innerHTML = '';
+  const cands = status.candidates || [];
+  if (!cands.length) {
+    const p = document.createElement('div');
+    p.className = 'eh-status';
+    p.textContent = '还没有增强候选。';
+    enhCandsEl.appendChild(p);
+  }
+  cands.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'eh-cand';
+    const pages = (c.pages || []).join('、') || '?';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `${c.result_id.slice(0, 10)} · 第 ${pages} 页 · DPI ${c.dpi || '?'}` +
+      (c.is_current ? ' · 当前采用' : '') + (c.created_at ? ` · ${c.created_at}` : '');
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    const cmpBtn = document.createElement('button');
+    cmpBtn.className = 'btn';
+    cmpBtn.type = 'button';
+    cmpBtn.textContent = '对照';
+    cmpBtn.addEventListener('click', () => {
+      const p0 = (c.pages || [])[0] || state.currentPage || 1;
+      enhShowCompare(c.result_id, p0);
+    });
+    const adoptBtn = document.createElement('button');
+    adoptBtn.className = 'btn';
+    adoptBtn.type = 'button';
+    adoptBtn.textContent = c.is_current ? '已采用' : '采用';
+    adoptBtn.disabled = !!c.is_current || enhUI.busy;
+    adoptBtn.addEventListener('click', () => enhAdopt(c.result_id));
+    acts.appendChild(cmpBtn);
+    acts.appendChild(adoptBtn);
+    div.appendChild(meta);
+    div.appendChild(acts);
+    enhCandsEl.appendChild(div);
+  });
+}
+
+function enhSchedulePoll() {
+  clearTimeout(enhUI.timer);
+  enhUI.timer = null;
+  if (!enhUI.open || !enhActiveJobs().length) return;
+  enhUI.timer = setTimeout(() => enhRefresh(), 1500);
+}
+
+async function enhRefresh() {
+  if (!state.paperName) return;
+  try {
+    const status = await enhFetch(`${enhBase()}/status`);
+    enhRender(status);
+    enhSchedulePoll();
+  } catch (e) {
+    enhStatusEl.textContent = `状态读取失败：${e.message}`;
+  }
+}
+
+async function enhOpen() {
+  enhPanelEl.hidden = false;
+  enhUI.open = true;
+  await enhRefresh();
+}
+
+async function enhRequest(body) {
+  if (enhUI.busy) return;
+  enhUI.busy = true;
+  enhCurrentBtnEl.disabled = true;
+  enhWholeBtnEl.disabled = true;
+  try {
+    const result = await enhFetch(enhBase(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (result && result.queued) toast('已加入 OCR 增强队列');
+    else toast('已有相同任务，未重复创建');
+    enhUI.busy = false;
+    await enhRefresh();
+  } catch (e) {
+    enhUI.busy = false;
+    toast(`增强请求失败：${e.message}`);
+    await enhRefresh();
+  }
+}
+
+async function enhCancelActive() {
+  const active = enhActiveJobs();
+  if (!active.length) return;
+  try {
+    await enhFetch(`${enhBase()}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task_id: active[0].id }),
+    });
+    toast('已请求取消增强任务');
+  } catch (e) {
+    toast(`取消失败：${e.message}`);
+  }
+  await enhRefresh();
+}
+
+async function enhAdopt(resultId) {
+  if (enhUI.busy) return;
+  if (!confirm('采用这份增强结果？系统会同步重建结构、检索与高亮坐标，旧版本仍保留。')) return;
+  enhUI.busy = true;
+  try {
+    await enhFetch(`${enhBase()}/adopt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ result_id: resultId }),
+    });
+    toast('已采用增强版本，正在重新载入…');
+    enhUI.busy = false;
+    location.href = pageUrl(state.paperName, state.currentPage || 1);
+  } catch (e) {
+    enhUI.busy = false;
+    toast(`采用失败：${e.message}`);
+    await enhRefresh();
+  }
+}
+
+async function enhShowCompare(resultId, page) {
+  if (!resultId) return;
+  try {
+    const cmp = await enhFetch(`${enhBase()}/compare?result_id=${encodeURIComponent(resultId)}&page=${encodeURIComponent(page)}`);
+    enhUI.compare = cmp;
+    enhCompareEl.hidden = false;
+    enhCompareEl.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'eh-row';
+    head.innerHTML = `<b>第 ${escapeHtml(String(cmp.page))} 页对照</b>` +
+      `<button class="btn" id="ehPrev" type="button">上一页</button>` +
+      `<button class="btn" id="ehNext" type="button">下一页</button>`;
+    const cols = document.createElement('div');
+    cols.className = 'eh-cols';
+    const colBase = document.createElement('div');
+    colBase.className = 'eh-col';
+    colBase.innerHTML = `<h4>当前版本（DPI ${escapeHtml(String(cmp.base_dpi || '?'))}）</h4>` +
+      escapeHtml(cmp.base_text || '（本页当前没有文字）');
+    const colCand = document.createElement('div');
+    colCand.className = 'eh-col';
+    colCand.innerHTML = `<h4>增强版本${cmp.enhanced ? `（DPI ${escapeHtml(String(cmp.candidate_page_dpi || '?'))}）` : '（本页未增强，沿用当前）'}</h4>` +
+      escapeHtml(cmp.candidate_text || '（本页没有文字）');
+    cols.appendChild(colBase);
+    cols.appendChild(colCand);
+    enhCompareEl.appendChild(head);
+    enhCompareEl.appendChild(cols);
+    const prev = head.querySelector('#ehPrev');
+    const next = head.querySelector('#ehNext');
+    prev.addEventListener('click', () => { if (cmp.page > 1) enhShowCompare(resultId, cmp.page - 1); });
+    next.addEventListener('click', () => { enhShowCompare(resultId, cmp.page + 1); });
+  } catch (e) {
+    toast(`对照读取失败：${e.message}`);
+  }
+}
+
+enhToggleEl.addEventListener('click', () => {
+  if (enhUI.open) {
+    enhPanelEl.hidden = true;
+    enhUI.open = false;
+    clearTimeout(enhUI.timer);
+  } else {
+    enhOpen();
+  }
+});
+enhCloseEl.addEventListener('click', () => {
+  enhPanelEl.hidden = true;
+  enhUI.open = false;
+  clearTimeout(enhUI.timer);
+});
+enhRefreshBtnEl.addEventListener('click', () => enhRefresh());
+enhCurrentBtnEl.addEventListener('click', () => enhRequest({ scope: 'current', page: state.currentPage || 1 }));
+enhWholeBtnEl.addEventListener('click', () => enhRequest({ scope: 'whole' }));
+enhCancelBtnEl.addEventListener('click', () => enhCancelActive());
+
+function showPageOnlyLocation(pageNo) {
+  claimLocationEl.textContent = `已定位到第 ${pageNo} 页，未找到可以准确高亮的原句。`;
+  claimLocationEl.hidden = false;
+}
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { toastEl.hidden = true; }, 2200);
+}
+
+function pageUrl(name, page) {
+  return `reader.html?paper=${encodeURIComponent(name)}${page ? `&page=${page}` : ''}`;
+}
+
+// 引用编号：[11] / [11, 12] / [11-13] / [11; 12]（正文里这几种写法都常见）
+const CITE_RE = /\[\s*\d{1,3}(?:\s*[,;–\-]\s*\d{1,3})*\s*\]/g;
+// References 页上一条条目的开头："[11] 作者…"；有的论文写成 "11. 作者…"，用两个正则兜住
+const REF_ENTRY_RE = /^\s*\[(\d{1,3})\]/;
+const REF_ENTRY_PLAIN_RE = /^\s*(\d{1,3})\.\s+\S/;
+// 方括号里的两种写法都扫：数字引用，或 "姓氏…, 2015" 这种作者-年份引用
+const CITE_ANY_RE = /\[\s*(?:\d{1,3}(?:\s*[,;–\-]\s*\d{1,3})*|[^\[\]]{2,90}?,\s*(?:19|20)\d{2}[a-z]?)\s*\]/g;
+
+/** 把 [11–13] / [11, 12] 拆成精确、去重、按范围的数字编号列表。 */
+function citationNumbers(raw) {
+  const body = String(raw || '').replace(/^\[\s*/, '').replace(/\s*\]$/, '').trim();
+  if (!body || /[A-Za-z]/.test(body)) return [];
+  const out = [];
+  const seen = new Set();
+  const add = value => {
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 1 || n > 999 || seen.has(n)) return;
+    seen.add(n);
+    out.push(n);
+  };
+  for (const piece of body.split(/[,;]/)) {
+    const segment = piece.trim();
+    if (!segment) continue;
+    const range = /^(\d{1,3})\s*[–—-]\s*(\d{1,3})$/.exec(segment);
+    if (range) {
+      const start = Number(range[1]), end = Number(range[2]);
+      if (start <= end) {
+        for (let n = start; n <= end; n += 1) add(n);
+      } else {
+        add(start);
+        add(end);
+      }
+      continue;
+    }
+    for (const m of segment.matchAll(/\d{1,3}/g)) add(m[0]);
+  }
+  return out;
+}
+
+function citeRangeHas(value, n) {
+  return String(value || '').split(',').includes(String(n));
+}
+
+/** "[Ioffe and Szegedy, 2015]" -> {surname:'Ioffe', year:'2015', key:'ioffe|2015'}；不是就返回 null。 */
+function parseAuthorCite(raw) {
+  const body = raw.replace(/^\[\s*/, '').replace(/\s*\]$/, '');
+  const m = /^([A-Z][A-Za-z.'’\-]{1,24})[^,]{0,60}?,\s*((?:19|20)\d{2})[a-z]?$/.exec(body);
+  if (!m) return null;
+  return { surname: m[1], year: m[2], key: `${m[1].toLowerCase()}|${m[2]}` };
+}
+
+// ---------- 打开一篇论文 ----------
+const fastPreviewState = { url: null, badge: null };
+function clearFastPreview() {
+  if (fastPreviewState.badge && fastPreviewState.badge.isConnected) {
+    fastPreviewState.badge.remove();
+  }
+  fastPreviewState.badge = null;
+  if (fastPreviewState.url) {
+    URL.revokeObjectURL(fastPreviewState.url);
+    fastPreviewState.url = null;
+  }
+}
+
+async function openPaper(filename, page) {
+  cancelRenders();   // 上一篇还在跑的渲染任务作废
+  clearFastPreview();
+  state.pdf = null;
+  state.rendered.clear();
+  pagesEl.innerHTML = '';
+  tocEl.innerHTML = '';
+  state.tocAnchors = [];
+  state.refPage = null;
+  state.backTo = null;
+  state.citeIndex = new Map();
+  state.citeOrigin = null;
+  backJumpEl.hidden = true;
+  resetSearch();   // 换论文：上一轮的查询、命中、文本缓存全部作废
+
+  if (!window.pdfjsLib) {
+    overlayEl.hidden = false;
+    overlayEl.textContent = '本地 pdf.js 没加载到（web/vendor/pdfjs/ 缺失）。请运行 scripts/fetch_pdfjs.py 后刷新。';
+    return;
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
+
+  overlayEl.hidden = false;
+  overlayEl.textContent = '正在加载 PDF…';
+  stopTranslate();
+  state.paperName = filename;
+  enhResetForPaper();
+  state.trans.pages = new Map();
+  state.trans.meta = new Map();
+  state.trans.selHtml = '';
+  state.trans.pending = [];
+  state.trans.failed = [];
+  state.trans.fallbackPages = new Set();
+  state.trans.align = new Map();
+  state.trans.alignMode = 'page';
+  transStatus('未翻译');
+  renderTrans();
+
+  // 关键路径优先：先用按需分片加载 PDF（禁止后台偷跑全本预下载），不让结构/版式/译文/配图抢占首屏带宽
+  const metaPromise = fetch(`/paper/${encodeURIComponent(filename)}/structure`)
+    .then(r => (r.ok ? r.json() : null))
+    .catch(() => null);
+
+  const targetHint = clamp(page || 1, 1, 99999);
+  const locatePromise = (START_HL && state.claim.on && state.claim.text && targetHint === START_PAGE)
+    ? (() => {
+        const key = `${filename}:${targetHint}:${state.claim.text}`;
+        if (!ocrEvidenceRequests.has(key)) {
+          ocrEvidenceRequests.set(key, fetch(`/paper/${encodeURIComponent(filename)}/claim-locate?page=${targetHint}&q=${encodeURIComponent(state.claim.text)}`)
+            .then(r => r.ok ? r.json() : null).catch(() => null));
+        }
+        return ocrEvidenceRequests.get(key);
+      })()
+    : null;
+
+  void (async () => {
+    try {
+      const resp = await fetch(`/paper/${encodeURIComponent(filename)}/page/${targetHint}/preview`);
+      if (!resp.ok || state.pdf || state.paperName !== filename) return;
+      const pageW = parseFloat(resp.headers.get('X-Page-Width') || '612') || 612;
+      const pageH = parseFloat(resp.headers.get('X-Page-Height') || '792') || 792;
+      const total = parseInt(resp.headers.get('X-Page-Count') || '0', 10);
+      const blob = await resp.blob();
+      if (state.pdf || state.paperName !== filename) return;
+      clearFastPreview();
+      fastPreviewState.url = URL.createObjectURL(blob);
+      const avail = Math.max(200, viewerEl.clientWidth - 32 - 1);
+      const dispW = state.viewMode === 'actual' ? pageW : avail;
+      const dispH = dispW * (pageH / pageW);
+      if (total > 0) {
+        pageTotalEl.textContent = `/ ${total}`;
+        pageInputEl.max = String(total);
+        pageInputEl.value = String(targetHint);
+      }
+      const holder = document.createElement('div');
+      holder.className = 'page fast-preview';
+      holder.dataset.page = String(targetHint);
+      holder.style.width = `${Math.floor(dispW)}px`;
+      holder.style.height = `${Math.floor(dispH)}px`;
+      const img = document.createElement('img');
+      img.className = 'fast-preview-img';
+      img.src = fastPreviewState.url;
+      img.alt = `第 ${targetHint} 页预览`;
+      holder.appendChild(img);
+      pagesEl.innerHTML = '';
+      pagesEl.appendChild(holder);
+      overlayEl.hidden = true;
+
+      const badge = document.createElement('div');
+      badge.className = 'fast-preview-badge';
+      badge.textContent = '完整阅读器加载中…';
+      document.body.appendChild(badge);
+      fastPreviewState.badge = badge;
+
+      let rects = [];
+      if (locatePromise) {
+        const located = await locatePromise;
+        if (!state.pdf && state.paperName === filename && state.claim.on && located && located.found && located.page === targetHint) {
+          rects = located.rects || [];
+        }
+      } else if (START_RECT && START_RECT.length === 4 && targetHint === START_PAGE && (!START_HL || state.claim.on)) {
+        rects = lensLines.length?lensLines:[START_RECT];
+      }
+      if (!state.pdf && state.paperName === filename && rects.length && holder.isConnected) {
+        const layer = document.createElement('div');
+        layer.className = 'claimLayer claimLayer--hl';
+        layer.dataset.previewClaim = '1';
+        for (const r of rects) {
+          const box = document.createElement('div');
+          box.className = 'claimBox';
+          box.style.left = `${(r[0] / pageW) * dispW - 2}px`;
+          box.style.top = `${(r[1] / pageH) * dispH - 2}px`;
+          box.style.width = `${Math.max(4, ((r[2] - r[0]) / pageW) * dispW + 4)}px`;
+          box.style.height = `${Math.max(4, ((r[3] - r[1]) / pageH) * dispH + 4)}px`;
+          layer.appendChild(box);
+        }
+        if(START_HL) mergeClaimOutline(layer);
+        holder.appendChild(layer);
+        const firstBox = layer.querySelector('.claimBox');
+        if (firstBox && state.claim.pendingScroll && !state.claim.userScrolled) {
+          scrollElIntoView(firstBox);
+        }
+      }
+    } catch (_) {
+      // 预览失败不影响完整 PDF.js 加载
+    }
+  })();
+
+  try {
+    const task = pdfjsLib.getDocument({
+      url: await PublicReader.pdfUrl(filename),
+      disableAutoFetch: true,
+      disableStream: true,
+      rangeChunkSize: 262144,
+    });
+    const pdf = await task.promise;
+    state.pdf = pdf;
+    state.numPages = pdf.numPages;
+    pageTotalEl.textContent = `/ ${pdf.numPages}`;
+    pageInputEl.max = String(pdf.numPages);
+
+    const target = clamp(page || 1, 1, pdf.numPages);
+    // 只量目标页 1 页尺寸直接生成全本占位，避免 75~541 页逐页 Range 来回拖慢首屏
+    const p0 = await pdf.getPage(target);
+    const vp0 = p0.getViewport({ scale: 1 });
+    state.dims = Array.from({ length: pdf.numPages }, () => ({ w: vp0.width, h: vp0.height }));
+    computeBaseScale();
+    const prevHolder = pagesEl.querySelector(`.page.fast-preview[data-page="${target}"]`);
+    const prevImg = prevHolder ? prevHolder.querySelector('.fast-preview-img') : null;
+    const prevClaim = prevHolder ? prevHolder.querySelector('[data-preview-claim="1"]') : null;
+    buildPagePlaceholders();
+    if (prevImg) {
+      const targetHolder = pagesEl.querySelector(`.page[data-page="${target}"]`);
+      if (targetHolder) {
+        targetHolder.appendChild(prevImg);
+        if (prevClaim) targetHolder.appendChild(prevClaim);
+      }
+    }
+    overlayEl.hidden = true;
+
+    // 等一帧让占位 div 完成布局，再滚到目标页并立刻触发当前页渲染与黄框定位
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    jumpToPage(target, { silent: true });
+    observePages();
+
+    // 首屏目标页启动渲染后，再后台补齐章节树、配图、版式与缓存译文
+    void metaPromise.then(meta => {
+      if (state.paperName !== filename) return;
+      state.paperMeta = meta;
+      renderHeader(meta, filename);
+      renderSidebar(meta);
+    });
+    void loadLayout(filename);
+    void loadCachedTranslation();
+  } catch (e) {
+    overlayEl.hidden = false;
+    overlayEl.textContent = `PDF 加载失败：${e && e.message ? e.message : e}`;
+  }
+}
+
+function computeBaseScale() {
+  // -32 是左右 padding；再 -1 兜住 canvas 取整误差，避免多出 1px 横向滚动条
+  const avail = Math.max(200, viewerEl.clientWidth - 32 - 1);
+  const w = state.dims.length ? state.dims[0].w : 612;
+  if (state.viewMode === 'actual') {
+    state.baseScale = 1;                       // 100%：公式/表格看原尺寸
+  } else if (state.viewMode === 'two') {
+    state.baseScale = Math.max(0.2, (avail - 14) / (2 * w));  // 双页：两页 + 中间 14px 缝
+  } else if (state.viewMode === 'col') {
+    // 按栏看（赛题 1.3.1）：把一栏放大到容器宽度，像读单栏一样顺着读，
+    // 不用左右来回扫。栏的横向范围来自后端版式判定；单栏页没有栏范围，退回适合宽度。
+    const geo = colGeo(state.currentPage);
+    state.baseScale = geo ? avail / Math.max(120, geo[1] - geo[0]) : avail / w;
+  } else {
+    state.baseScale = avail / w;               // 适合宽度
+  }
+}
+
+/** 当前页、当前栏的横向范围 [x0, x1]（PDF 坐标，scale=1）；不是双栏页就返回 null。 */
+function colGeo(pageNo) {
+  const info = pageColumns(pageNo);
+  if (!info || info.columns !== 2 || !info.cols || info.cols.length < 2) return null;
+  return state.colSide === 'right' ? info.cols[1] : info.cols[0];
+}
+
+/** 当前页的栏数信息：{columns, split}；不在判定结果里就返回 null。 */
+function pageColumns(pageNo) {
+  const pages = state.layout && state.layout.pages;
+  if (!pages) return null;
+  return pages[String(pageNo)] || null;
+}
+
+/** 按栏看时把视口横向挪到左栏/右栏；其余模式回到最左。 */
+function applyColSide() {
+  if (state.viewMode !== 'col') { viewerEl.scrollLeft = 0; return; }
+  const holder = pagesEl.querySelector(`.page[data-page="${state.currentPage}"]`) ||
+                 pagesEl.querySelector('.page');
+  if (!holder) return;
+  const geo = colGeo(state.currentPage);
+  if (!geo) { viewerEl.scrollLeft = 0; return; }
+  // 把这一栏的左边界对到视口左侧；-6px 留一点呼吸，别把首字母压到边框上
+  viewerEl.scrollLeft = Math.max(0, Math.round(geo[0] * scaleNow()) - 6);
+}
+
+function scaleNow() {
+  // 100% 模式下 zoom 就是字面倍率；其余两档 zoom 是在基准比例上再乘
+  return state.viewMode === 'actual' ? state.zoom : state.baseScale * state.zoom;
+}
+
+/** 页面容器的排列方式：单页竖排 / 双页横向并排自动换行 / 按栏看时左对齐。 */
+function applyPagesLayout() {
+  pagesEl.style.display = 'flex';
+  pagesEl.style.gap = state.viewMode === 'two' ? '14px' : '16px';
+  if (state.viewMode === 'two') {
+    pagesEl.style.flexDirection = 'row';
+    pagesEl.style.flexWrap = 'wrap';
+    pagesEl.style.alignItems = 'flex-start';
+    pagesEl.style.justifyContent = 'center';
+  } else {
+    pagesEl.style.flexDirection = 'column';
+    pagesEl.style.flexWrap = 'nowrap';
+    // 按栏看时页面比容器宽一倍多：必须左对齐。用 align-items:center 时
+    // flexbox 会把超出容器的部分"左右均分"，左半边永远滚不到（scrollWidth 也只算一半）
+    pagesEl.style.alignItems = state.viewMode === 'col' ? 'flex-start' : 'center';
+    pagesEl.style.justifyContent = 'flex-start';
+  }
+  // #viewer 自己也是 flex 容器：按栏看时页面比它宽，居中对齐同样会把左半边藏到滚不到的地方
+  viewerEl.style.alignItems = state.viewMode === 'col' ? 'flex-start' : 'center';
+}
+
+// ---------- 顶栏 / 侧栏 ----------
+function renderHeader(meta, filename) {
+  titleEl.textContent = library21.find(r=>r.filename===filename)?.title || (meta && meta.title) || filename;
+  const parts = [];
+  if (meta && meta.authors && meta.authors.length) parts.push(meta.authors.join(', '));
+  if (meta && meta.pages) parts.push(`${meta.pages} 页`);
+  parts.push(filename);
+  subEl.textContent = parts.join(' · ');
+  document.title = `${(meta && meta.title) || filename} · 阅读页`;
+}
+
+function renderSidebar(meta) {
+  tocEl.innerHTML = '';
+  const secs = (meta && meta.sections) || [];
+
+  if (meta && (meta.abstract || (meta.authors || []).length)) {
+    absBoxEl.hidden = false;
+    absBoxEl.innerHTML =
+      ((meta.authors || []).length ? `<div class="who">${escapeHtml(meta.authors.join(', '))}</div>` : '') +
+      escapeHtml((meta.abstract || '（这篇没有解析到摘要）').slice(0, 400)) +
+      ((meta.abstract || '').length > 400 ? '…' : '');
+  } else {
+    absBoxEl.hidden = true;
+  }
+
+  if (!secs.length) {
+    tocEl.innerHTML = '<div id="tocEmpty">这篇没有解析到章节结构（可能是扫描件）。<br>可以用上面的页码框手动跳页，正文里的 [n] 引用仍可点击。</div>';
+  } else if (meta && meta.sections_borrowed_from) {
+    // 借来的树要标来源：页码是同篇论文文本版的分页，扫描件可能有偏移
+    const note = document.createElement('div');
+    note.id = 'tocNote';
+    note.textContent = `章节树借自同篇论文的文本版（${meta.sections_borrowed_from}），页码以它为准`;
+    tocEl.appendChild(note);
+  }
+
+  // 章节树按 level 嵌套：一级标题带 ▾ 折叠箭头，二级/三级挂在下面
+  // （赛题 1.3.2 第 1 条：一级和二级标题做成树状导航，能快速跳到 3.2.2 这种小节）
+  const stack = [];   // [{level, kidsEl}]
+  secs.forEach((s, idx) => {
+    const lvl = clamp(parseInt(s.level || 1, 10), 1, 3);
+    const wrap = document.createElement('div');
+    wrap.className = 'sec';
+    const a = document.createElement('a');
+    a.className = `lvl${lvl}`;
+    a.href = '#';
+    a.dataset.page = String(s.page || 1);
+    a.dataset.idx = String(idx);
+    a.dataset.title = String(s.title || '');
+    a.innerHTML =
+      `<span class="no">${escapeHtml(s.number || '')}</span>` +
+      `<span class="t">${escapeHtml(s.title || '')}</span>` +
+      (s.page ? `<span class="pg">p${s.page}</span>` : '');
+    a.addEventListener('click', ev => {
+      ev.preventDefault();
+      if (s.page) jumpToPage(s.page);
+      closeDrawer();
+    });
+    wrap.appendChild(a);
+
+    // 找到最近的上级，把这一条塞进它的 kids；没有上级就挂到 toc 根上
+    let parent = null;
+    for (let i = stack.length - 1; i >= 0; i--) {
+      if (stack[i].level < lvl) { parent = stack[i]; break; }
+    }
+    (parent ? parent.kidsEl : tocEl).appendChild(wrap);
+
+    while (stack.length && stack[stack.length - 1].level >= lvl) stack.pop();
+    const kidsEl = document.createElement('div');
+    kidsEl.className = 'kids';
+    wrap.appendChild(kidsEl);
+    stack.push({ level: lvl, kidsEl });
+  });
+
+  // 有下级的条目补一个折叠箭头
+  tocEl.querySelectorAll('.sec').forEach(sec => {
+    const kids = sec.querySelector(':scope > .kids');
+    const a = sec.querySelector(':scope > a');
+    if (!kids || !a) return;
+    if (!kids.children.length) { kids.remove(); return; }
+    const caret = document.createElement('button');
+    caret.type = 'button';
+    caret.className = 'caret';
+    caret.textContent = '▾';
+    caret.title = '展开/收起小节';
+    caret.addEventListener('click', ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const collapsed = sec.classList.toggle('collapsed');
+      caret.textContent = collapsed ? '▸' : '▾';
+    });
+    a.insertBefore(caret, a.firstChild);
+  });
+
+  // 参考文献单独一个醒目入口：正文 [n] 点击默认跳这里。
+  // 有些论文的章节树里本来就有 "References" 一节，此时把它标成 refs 样式，
+  // 不再追加第二条 —— 否则左栏会出现两个都写 References 的条目。
+  const refPage = (meta && meta.references && meta.references.page) || null;
+  state.refPage = refPage;
+  if (refPage) {
+    const inToc = [...tocEl.querySelectorAll('a')].find(a => {
+      const t = (a.dataset.title || '').trim().toLowerCase();
+      return /^references?\b/.test(t) || t === 'bibliography';
+    });
+    if (inToc) {
+      inToc.classList.add('refs');
+    } else {
+      const a = document.createElement('a');
+      a.className = 'refs';
+      a.href = '#';
+      a.dataset.page = String(refPage);
+      a.innerHTML = `<span class="no">§</span><span class="t">References</span><span class="pg">p${refPage}</span>`;
+      a.addEventListener('click', ev => { ev.preventDefault(); jumpToPage(refPage); closeDrawer(); });
+      tocEl.appendChild(a);
+    }
+  }
+  state.tocAnchors = [...tocEl.querySelectorAll('a')];
+  renderLists(meta);
+}
+
+// ---------- 1.3.1 版式：徽章 / 逐页面板 / 表格与公式清单 ----------
+const LAYOUT_LABEL = { 'two-column': '双栏', 'single-column': '单栏', mixed: '混合', unknown: '未知' };
+
+async function loadLayout(filename) {
+  state.layout = null;
+  layoutBadgeEl.textContent = '版式';
+  layoutBadgeEl.className = 'icon-btn';
+  layoutPanelEl.hidden = true;
+  try {
+    const r = await fetch(`/paper/${encodeURIComponent(filename)}/layout`);
+    if (!r.ok) return;
+    state.layout = await r.json();
+  } catch (e) {
+    return;   // 版式判定挂了不影响阅读，徽章停在"版式"
+  }
+  const mode = state.layout.mode;
+  layoutBadgeEl.textContent = `版式·${LAYOUT_LABEL[mode] || '未知'}`;
+  layoutBadgeEl.classList.add(mode === 'single-column' ? 'one' : 'two');
+  layoutBadgeEl.title =
+    `原文版式：${LAYOUT_LABEL[mode] || '未知'}（采样 ${state.layout.sampled_pages}/${state.layout.total_pages} 页），点开看逐页判定`;
+  renderLayoutPanel();
+}
+
+function renderLayoutPanel() {
+  layoutPanelEl.innerHTML = '';
+  const lay = state.layout;
+  if (!lay) {
+    layoutPanelEl.innerHTML = '<div class="hint">还没拿到版式判定。</div>';
+    return;
+  }
+  const switches = (lay.switches || []).join('、');
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.textContent = `${LAYOUT_LABEL[lay.mode] || '未知'} · 采样 ${lay.sampled_pages}/${lay.total_pages} 页` +
+    (switches ? ` · 第 ${switches} 页起版式切换` : '');
+  layoutPanelEl.appendChild(hint);
+  Object.keys(lay.pages || {}).map(Number).sort((a, b) => a - b).forEach(p => {
+    const c = lay.pages[String(p)];
+    if (!c) return;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<span class="lab ${c.columns === 1 ? 'one' : ''}">${c.columns === 2 ? '双栏' : '单栏'}</span>` +
+                    `<span>第 ${p} 页</span>`;
+    row.addEventListener('click', () => {
+      layoutPanelEl.hidden = true;
+      jumpToPage(p, { land: true });
+    });
+    layoutPanelEl.appendChild(row);
+  });
+}
+
+/** 侧栏的表格 / 公式 / 图表清单：原文里的公式和表格保持 PDF 原样，这里只负责"点一下就定位到那页"。 */
+/** 缩略图加载失败时退避重试一次。
+ *
+ * 为什么需要：右侧图表清单是一次性把几十个 <img> 塞进 DOM 的，浏览器随即并发
+ * 请求 /paper/{f}/figure/{i}。服务端按令牌桶限流，偶发的 429（同一篇重复打开、
+ * 或与其它接口抢额度）会让这批图变成一排裂开的图标——用户看不出是限流，
+ * 只觉得"图没显示"。
+ *
+ * 为什么用内联 onerror 而不是 addEventListener：图片在 innerHTML 赋值的那一刻
+ * 就开始请求，等赋值返回再挂监听，失败的 error 事件可能已经派发完了。
+ * 内联属性写在标签上，解析即生效，不会漏。
+ */
+window.retryFig = function retryFig(img) {
+  const tries = Number(img.dataset.retry || 0);
+  if (tries >= 2) {
+    img.classList.add('fig-broken');
+    return;
+  }
+  img.dataset.retry = String(tries + 1);
+  const idx = img.dataset.figIdx || '';
+  // 限流是按令牌补充的，等一会儿再要；时间戳绕过浏览器对失败响应的缓存
+  setTimeout(() => {
+    img.src = `/paper/${encodeURIComponent(state.paperName)}/figure/${idx}?r=${Date.now()}`;
+  }, 800 * (tries + 1));
+};
+
+function renderLists(meta) {
+  const tables = (meta && meta.tables) || [];
+  const formulas = (meta && meta.formula_pages) || [];
+  const figures = (meta && meta.figures) || [];
+  const snippets = new Map(
+    ((meta && meta.formula_samples) || []).map(s => [s.page, s.snippet || ''])
+  );
+  tblCountEl.textContent = tables.length ? `${tables.length} 张` : '';
+  fmlCountEl.textContent = formulas.length ? `${formulas.length} 页` : '';
+  figCountEl.textContent = figures.length ? `${figures.length} 张` : '';
+  tblListEl.innerHTML = tables.length
+    ? tables.map(t =>
+        `<a href="#" data-page="${t.page}">` +
+        `<span class="tag">表${escapeHtml(t.number || '')}</span>` +
+        `<span class="txt">${escapeHtml(t.caption)}</span>` +
+        `<span class="pg">p${t.page}</span></a>`).join('')
+    : '<div class="empty">没有检测到表格</div>';
+  fmlListEl.innerHTML = formulas.length
+    ? formulas.map(f => {
+        // 公式被 pdf 拆成碎片，直接显示很难看：列表只给页码与个数，片段放 tooltip
+        const snip = snippets.get(f.page) || '';
+        return `<a href="#" data-page="${f.page}" title="${escapeHtml(snip || '看原页')}">` +
+          `<span class="tag">∑</span>` +
+          `<span class="txt">第 ${f.page} 页</span>` +
+          `<span class="pg">${f.count} 行</span></a>`;
+      }).join('')
+    : '<div class="empty">没有检测到公式</div>';
+  figListEl.innerHTML = figures.length
+    ? figures.map(f =>
+        `<a class="fig" href="#" data-page="${f.page}" title="${escapeHtml(f.caption)}">` +
+        (Number.isInteger(f.index) ?
+        `<img loading="lazy" decoding="async" alt="图${escapeHtml(f.number || '')}" ` +
+        `data-fig-idx="${f.index}" ` +
+        `onerror="retryFig(this)" ` +
+        `src="/paper/${encodeURIComponent(state.paperName)}/figure/${f.index}">`  : '') +
+        `<span class="cap"><span class="txt">` +
+        `图${escapeHtml(f.number || '')} ${escapeHtml(f.caption.slice(0, 46))}` +
+        `</span></span>` +
+        `<span class="pg">p${f.page}</span></a>`).join('')
+    : '<div class="empty">没有检测到图表</div>';
+
+  // 侧栏顶部的快捷入口：章节树可能几十行，把"有没有表/公式/图"提前说一声，
+  // 点一下滚到对应清单（清单本身不跳页，点条目才跳）
+  miniListsEl.innerHTML = [
+    tables.length ? `<a href="#" data-goto="tbl">表 ${tables.length} 张</a>` : '',
+    formulas.length ? `<a href="#" data-goto="fml">公式 ${formulas.length} 页</a>` : '',
+    figures.length ? `<a href="#" data-goto="fig">图 ${figures.length} 张</a>` : '',
+  ].filter(Boolean).join('');
+}
+
+for (const listEl of [tblListEl, fmlListEl, figListEl]) {
+  listEl.addEventListener('click', e => {
+    const a = e.target.closest('a[data-page]');
+    if (!a) return;
+    e.preventDefault();
+    jumpToPage(parseInt(a.dataset.page, 10) || 1, { land: true });
+  });
+}
+miniListsEl.addEventListener('click', e => {
+  const a = e.target.closest('a[data-goto]');
+  if (!a) return;
+  e.preventDefault();
+  // 清单上面那个 <h2>（表格/公式/图表）就是滚动目标；清单本身可能很长，滚到标题更好认
+  const list = { tbl: tblListEl, fml: fmlListEl, fig: figListEl }[a.dataset.goto] || tblListEl;
+  (list.previousElementSibling || list).scrollIntoView({ block: 'start', behavior: 'smooth' });
+});
+layoutBadgeEl.addEventListener('click', () => { layoutPanelEl.hidden = !layoutPanelEl.hidden; });
+document.addEventListener('click', e => {
+  if (layoutPanelEl.hidden) return;
+  if (layoutPanelEl.contains(e.target) || e.target === layoutBadgeEl) return;
+  layoutPanelEl.hidden = true;
+});
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+// ---------- 页面占位 + 懒渲染 ----------
+function buildPagePlaceholders() {
+  const frag = document.createDocumentFragment();
+  const scale = scaleNow();
+  state.dims.forEach((d, i) => {
+    const div = document.createElement('div');
+    div.className = 'page';
+    div.dataset.page = String(i + 1);
+    div.style.width = `${Math.floor(d.w * scale)}px`;
+    div.style.height = `${Math.floor(d.h * scale)}px`;
+    frag.appendChild(div);
+  });
+  pagesEl.innerHTML = '';
+  pagesEl.appendChild(frag);
+  applyPagesLayout();
+}
+
+// 正在跑的渲染任务。缩放 / 换版式 / 换论文时要先 cancel()：
+// pdf.js 里一个没结束的 render 会一直占着这一页的渲染状态，
+// 新的 render 的 promise 永远不 settle，整页就停在空白 + dataset.rendering='1'（实测能卡住十几秒）。
+const liveTasks = new Map();
+
+function cancelRenders() {
+  for (const t of liveTasks.values()) {
+    try { t.cancel(); } catch (e) { /* 已经收尾的任务 cancel 会抛，忽略 */ }
+  }
+  liveTasks.clear();
+}
+
+let observer = null;
+function observePages() {
+  if (!('IntersectionObserver' in window)) {
+    // 老浏览器退化为全渲染（39 篇里最长的也就一百来页，能接受）
+    for (let i = 1; i <= state.numPages; i++) renderPage(i);
+    return;
+  }
+  if (observer) observer.disconnect();
+  observer = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting) renderPage(Number(en.target.dataset.page));
+    });
+  }, { root: viewerEl, rootMargin: '800px 0px' });
+  pagesEl.querySelectorAll('.page').forEach(p => observer.observe(p));
+}
+
+async function renderPage(pageNo) {
+  const pdf = state.pdf;
+  if (!pdf || pageNo < 1 || pageNo > state.numPages) return;
+  const holder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+  if (!holder || holder.dataset.ready === '1' || holder.dataset.rendering === '1') return;
+  // 这一页可能还挂着一个上轮的渲染任务（缩放/换版式打断的），先取消再重来
+  const stale = liveTasks.get(pageNo);
+  if (stale) {
+    try { stale.cancel(); } catch (e) { /* ignore */ }
+    liveTasks.delete(pageNo);
+  }
+  holder.dataset.rendering = '1';
+  let task = null;
+
+  try {
+    const page = await pdf.getPage(pageNo);
+    const scale = scaleNow();
+    const viewport = page.getViewport({ scale });
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    holder.style.width = `${Math.floor(viewport.width)}px`;
+    holder.style.height = `${Math.floor(viewport.height)}px`;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width * dpr);
+    canvas.height = Math.floor(viewport.height * dpr);
+    canvas.style.width = `${Math.floor(viewport.width)}px`;
+    canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+    const ctx = canvas.getContext('2d');
+    task = page.render({
+      canvasContext: ctx,
+      viewport,
+      transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
+    });
+    liveTasks.set(pageNo, task);
+    try {
+      await task.promise;
+    } catch (e) {
+      // 被 relayout()/换论文取消：不是错误，这一页交给下一轮重渲
+      if (e && e.name === 'RenderingCancelledException') return;
+      throw e;
+    }
+    liveTasks.delete(pageNo);
+
+    // 文本层：透明文字叠在 canvas 上，用来选中文字 + 定位正文 [n]
+    const textLayer = document.createElement('div');
+    textLayer.className = 'textLayer';
+    const items = await pageTextItems(pageNo);
+    const fitTextLayer = buildTextLayer(items, viewport, textLayer, pageNo);
+
+    const tag = document.createElement('div');
+    tag.className = 'pno';
+    tag.textContent = String(pageNo);
+
+    // 等完整 canvas 与文本层全部就绪后再同一帧替换预览图，避免高光消失闪烁
+    holder.replaceChildren(canvas, textLayer, tag);
+    fitTextLayer();
+    if (pageNo === START_PAGE) clearFastPreview();
+
+    holder.dataset.ready = '1';
+    state.rendered.set(pageNo, { canvas, textLayer, viewport });
+    if (state.trans && state.trans.align) state.trans.align.delete(pageNo);
+    // 这一页可能落在已有搜索结果里：渲染完立刻补上高亮（缩放/换版式重渲也走这里）
+    paintSearchPage(pageNo);
+    // 「读原文」带过来的高亮也在这里补画：缩放/换版式会让它跟着重算。
+    // hl=1 走段落级（按证据原文落行），其余走服务端给的矩形。
+    if (START_HL) {
+      if (state.claim.on) paintClaimText(pageNo);
+    } else {
+      paintClaimPage(pageNo, viewport);
+    }
+  } catch (e) {
+    console.warn('page render failed', pageNo, e);
+  } finally {
+    if (task && liveTasks.get(pageNo) === task) liveTasks.delete(pageNo);
+    delete holder.dataset.rendering;
+  }
+}
+
+/**
+ * 把 pdf.js 的 text item 摆到页面上（照抄 pdf.js text_layer_builder 的定位算法）。
+ * 每个 item 是一个绝对定位 span；item.str 里若含 [11] 这种引用，就拆成子 span，
+ * 引用部分加 .cite 类 —— 这样"点正文里的 [11]"才点得到。
+ */
+function buildTextLayer(items, viewport, layer, pageNo) {
+  const frag = document.createDocumentFragment();
+  const util = pdfjsLib.Util;
+  // 参考文献页（含其后连续几页）自己不该再生成引用链接：已经在看源头了。
+  // 反过来，这些页上的 "[12]" 条目编号是"反向跳转"的入口。
+  const isRefRegion = state.refPage != null && pageNo >= state.refPage;
+  // 这一页"拼串"的累计偏移：口径和 pageTextIndex() 完全一致，搜索命中才能反查回 span
+  let textOffset = 0;
+  // 攒 {span, item}：等整层挂到 DOM 后再按 PDF 的真实 advance 宽度做水平缩放
+  const spanItems = [];
+
+  for (const item of items) {
+    if (!item.str || !item.str.trim()) continue;
+    const tx = util.transform(viewport.transform, item.transform);
+    const fontHeight = Math.hypot(tx[2], tx[3]);
+    const left = tx[4];
+    const top = tx[5] - fontHeight;
+
+    // 偏移必须按「所有非空白 item」累计，口径和 pageTextIndex() 一致。
+    // 下面有些 item 不渲染（fontHeight<1），但它们仍算进拼串，否则 dataset.s
+    // 会比 pageTextIndex().text 的坐标偏大，悬停取句/搜索反查都会错位。
+    const s0 = textOffset;
+    const s1 = s0 + item.str.length;
+    textOffset = s1;
+    if (!fontHeight || fontHeight < 1) continue;
+
+    const span = document.createElement('span');
+    span.dataset.s = String(s0);          // 这段话在本页拼串里的起点
+    span.dataset.se = String(s1);         // 终点
+    span.dataset.pad = '0';               // textContent 比 item.str 少掉的前导字符数（见 ref-link 分支）
+    spanItems.push({ span, item });
+    span.style.left = `${left.toFixed(2)}px`;
+    span.style.top = `${top.toFixed(2)}px`;
+    span.style.fontSize = `${fontHeight.toFixed(2)}px`;
+    span.style.fontFamily = 'sans-serif';
+
+    // References 条目行："[12] 作者. 标题. …" —— 把编号单独做成可点入口
+    const mRef = isRefRegion ? (REF_ENTRY_RE.exec(item.str) || REF_ENTRY_PLAIN_RE.exec(item.str)) : null;
+    if (mRef) {
+      const n = parseInt(mRef[1], 10);
+      span.dataset.refn = String(n);
+      const link = document.createElement('span');
+      link.className = 'ref-link';
+      link.textContent = mRef[0].trim();
+      link.title = `跳回正文里引用 [${n}] 的位置`;
+      link.addEventListener('click', ev => {
+        ev.stopPropagation();
+        jumpToBodyCitation(n);
+      });
+      span.appendChild(link);
+      span.appendChild(document.createTextNode(item.str.slice(mRef[0].length)));
+      // 编号前的空格被 trim 掉了，textContent 会比 item.str 短一段：记下来做偏移修正
+      span.dataset.pad = String(item.str.length - span.textContent.length);
+      frag.appendChild(span);
+      continue;
+    }
+
+    const parts = [];
+    let last = 0;
+    let m;
+    CITE_ANY_RE.lastIndex = 0;
+    while (!isRefRegion && (m = CITE_ANY_RE.exec(item.str)) !== null) {
+      const isNum = /^\s*\[\s*\d/.test(m[0]);
+      const ay = isNum ? null : parseAuthorCite(m[0]);
+      if (!isNum && !ay) continue;      // 方括号里既不是编号也不是作者-年份，当普通文字
+      if (m.index > last) parts.push({ text: item.str.slice(last, m.index) });
+      parts.push({ text: m[0], kind: isNum ? 'num' : 'author', ay });
+      last = m.index + m[0].length;
+    }
+    if (last < item.str.length) parts.push({ text: item.str.slice(last) });
+
+    if (parts.length === 1 && !parts[0].kind) {
+      span.textContent = item.str;
+    } else {
+      parts.forEach(p => {
+        if (!p.kind) {
+          span.appendChild(document.createTextNode(p.text));
+          return;
+        }
+        // 作者-年份引用整段一起点（"[Ioffe and Szegedy, 2015]"），按 姓氏+年份 去 References 找条目
+        if (p.kind === 'author') {
+          const a = document.createElement('span');
+          a.className = 'cite-a';
+          a.dataset.key = p.ay.key;
+          a.textContent = p.text;
+          a.title = `跳到参考文献里 ${p.ay.surname} ${p.ay.year} 那一条`;
+          a.addEventListener('click', ev => {
+            ev.stopPropagation();
+            const host = a.closest('.page');
+            state.citeOrigin = {
+              key: p.ay.key,
+              page: parseInt((host && host.dataset.page) || '', 10) || state.currentPage,
+              top: viewerEl.scrollTop,
+            };
+            jumpToAuthorCitation(p.ay);
+          });
+          span.appendChild(a);
+          return;
+        }
+        // "[38]" 整体可点；"[38, 24, 15]" 拆成三个数字各自可点
+        const c = document.createElement('span');
+        c.className = 'cite';
+        c.dataset.nums = citationNumbers(p.text).join(',');
+        let cursor = 0;
+        for (const mt of p.text.matchAll(/\d{1,3}/g)) {
+          if (mt.index > cursor) c.appendChild(document.createTextNode(p.text.slice(cursor, mt.index)));
+          const num = document.createElement('span');
+          num.className = 'cite-n';
+          num.dataset.n = mt[0];
+          num.textContent = mt[0];
+          num.title = `跳到参考文献第 ${mt[0]} 条`;
+          num.addEventListener('click', ev => {
+            ev.stopPropagation();
+            // 记住"从正文哪一处点进来的"，References 里的 [n] 才能跳回这个确切位置。
+            // 页码要取 span 所在的那一页，不能取 state.currentPage：懒加载下先渲染的
+            // 相邻页（比如第 2 页）也在视口里，它的引用编号会被点到。
+            const host = num.closest('.page');
+            state.citeOrigin = {
+              key: String(mt[0]),
+              page: parseInt((host && host.dataset.page) || '', 10) || state.currentPage,
+              top: viewerEl.scrollTop,
+            };
+            jumpToCitation(parseInt(mt[0], 10));
+          });
+          c.appendChild(num);
+          cursor = mt.index + mt[0].length;
+        }
+        if (cursor < p.text.length) c.appendChild(document.createTextNode(p.text.slice(cursor)));
+        span.appendChild(c);
+      });
+    }
+    frag.appendChild(span);
+  }
+  layer.appendChild(frag);
+
+  // 把每段透明文字水平缩放到 PDF 里的真实 advance 宽度（pdf.js viewer 的标准做法 scaleX）。
+  // 不做这一步的后果：替代字体比原字体宽 ~10%，一行越到行尾偏得越多（实测最大 151px），
+  // 选字框、引用底色、搜索高亮都会压不到 canvas 上的字。
+  // 文本层挂到画布旁后才能测得实际宽度。
+  // 返回校准步骤，让搜索与引用矩形使用已校准的文字位置。
+  return () => {
+    if (!layer.isConnected) return;
+    const fits = [];
+    for (const pair of spanItems) {
+      const target = pair.item.width * viewport.scale;
+      const natural = pair.span.getBoundingClientRect().width;
+      if (!(target > 0) || !(natural > 1)) continue;
+      fits.push([pair.span, clamp(target / natural, 0.4, 2.5)]);
+    }
+    for (const [span, k] of fits) {
+      if (Math.abs(k - 1) >= 0.004) span.style.transform = `scaleX(${k.toFixed(4)})`;
+    }
+    alignBrackets(layer,pageNo).catch(()=>{});
+  };
+}
+
+async function alignBrackets(layer,pageNo){
+  const nodes=[...layer.querySelectorAll('.cite,.ref-link')];
+  if(!nodes.length)return;
+  const res=await fetch('/reader22/brackets/'+encodeURIComponent(PAPER)+'/'+pageNo);
+  if(!res.ok)return;
+  if (!layer.isConnected) return;
+  const boxes=await res.json(), norm=s=>s.replace(/\s/g,'').replace(/[–—]/g,'-');
+  const page=layer.closest('.page')?.querySelector('canvas')?.getBoundingClientRect();
+  if(!page?.width)return;
+  const jobs=[];
+  for(const node of nodes){
+    const b=node.getBoundingClientRect();
+    if(!b.width || !b.height)continue;
+    const matches=boxes.filter(a=>!a.used && norm(a[0])===norm(node.textContent));
+    const dist=a=>Math.abs(page.left+a[1]*page.width-b.left)+5*Math.abs(page.top+a[2]*page.height-b.top);
+    const a=matches.sort((a,b)=>dist(a)-dist(b))[0];
+    if(!a || dist(a)>Math.max(90,b.height*8))continue;
+    a.used=true;
+    jobs.push([node,a]);
+  }
+  for(const [n] of jobs){n.style.display='inline-block';n.style.transformOrigin='0 0'}
+  for(const [n,a] of jobs){
+    const b=n.getBoundingClientRect(),sx=parseFloat(getComputedStyle(n.parentElement).transform==='none'?1:new DOMMatrix(getComputedStyle(n.parentElement).transform).a),sy=1;
+    if(!sx||!sy)continue;
+    n.style.transform='translate('+((page.left+page.width*a[1]-b.left)/sx)+'px,'+((page.top+page.height*a[2]-b.top)/sy)+'px) scale('+(page.width*a[3]/b.width)+','+(page.height*a[4]/b.height)+')';
+  }
+
+}
+
+// ---------- 全篇搜索（Ctrl+F）----------
+// 三个约束决定实现方式：
+//   1) 页面懒渲染（只渲染视口附近）→ 搜索只读 page.getTextContent()，不依赖 DOM，
+//      这样没渲染过的页也能搜到，"共 y 个"才是全篇的数；
+//   2) 不给命中文字套 <mark>：那会切断 textLayer 的选字和引用点击 → 改用
+//      Range.getClientRects() 量出真实字形矩形，在独立的 .searchLayer 上画色块；
+//   3) pdf.js 常把一行字切成好几个 text item → 命中跨 item 时拆成多块矩形，
+//      视觉上仍然是一条连续的高亮。
+
+const findBarEl = document.getElementById('findBar');
+const findInputEl = document.getElementById('findInput');
+const findCountEl = document.getElementById('findCount');
+const findPrevEl = document.getElementById('findPrev');
+const findNextEl = document.getElementById('findNext');
+const findCloseEl = document.getElementById('findClose');
+const findToggleEl = document.getElementById('findToggle');
+
+/** 一页的 text items（缓存 Promise：渲染和搜索共用同一次解析）。 */
+function pageTextItems(pageNo) {
+  if (!state.tcCache.has(pageNo)) {
+    state.tcCache.set(pageNo, (async () => {
+      const page = await state.pdf.getPage(pageNo);
+      const tc = await page.getTextContent({ normalizeWhitespace: false });
+      return tc.items;
+    })());
+  }
+  return state.tcCache.get(pageNo);
+}
+
+/** 这一页拼起来的纯文本 + 每个 text item 的偏移区间（口径与 buildTextLayer 一致）。 */
+async function pageTextIndex(pageNo) {
+  if (state.search.texts.has(pageNo)) return state.search.texts.get(pageNo);
+  const items = await pageTextItems(pageNo);
+  let text = '';
+  const runs = [];
+  for (const it of items) {
+    if (!it.str || !it.str.trim()) continue;   // buildTextLayer 也跳过纯空白 item
+    runs.push({ s: text.length, e: text.length + it.str.length });
+    text += it.str;
+  }
+  const idx = { text, runs };
+  state.search.texts.set(pageNo, idx);
+  return idx;
+}
+
+/** 扫全篇：逐页取文本、大小写不敏感，一页都不渲染。 */
+async function scanSearch(q) {
+  const needle = q.toLowerCase();
+  const myId = ++state.search.scanId;
+  const matches = [];
+  for (let p = 1; p <= (state.numPages || 0); p++) {
+    const idx = await pageTextIndex(p);
+    if (myId !== state.search.scanId) return;   // 期间又搜了新词，本次结果作废
+    const hay = idx.text.toLowerCase();
+    let at = hay.indexOf(needle);
+    while (at !== -1) {
+      matches.push({ page: p, a: at, b: at + needle.length });
+      at = hay.indexOf(needle, at + needle.length);
+    }
+  }
+  state.search.matches = matches;
+  state.search.idx = matches.length ? 0 : -1;
+  paintAllSearch();
+  updateFindCount();
+  if (matches.length) gotoMatch(0);
+}
+
+/** 画某一页的高亮；页还没渲染就先跳过，等 renderPage 里的回调补画。 */
+function paintSearchPage(pageNo) {
+  const holder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+  if (!holder) return;
+  const old = holder.querySelector('.searchLayer');
+  if (old) old.remove();
+  if (!state.search.q || holder.dataset.ready !== '1') return;
+
+  const spans = [...holder.querySelectorAll('.textLayer > span')];
+  if (!spans.length) return;
+  const layer = document.createElement('div');
+  layer.className = 'searchLayer';
+  const hr = holder.getBoundingClientRect();
+
+  state.search.matches.forEach((m, mi) => {
+    if (m.page !== pageNo) return;
+    for (const span of spans) {
+      const s = +(span.dataset.s || 0);
+      const e = +(span.dataset.se || 0);
+      if (e <= s) continue;
+      const from = Math.max(m.a, s);
+      const to = Math.min(m.b, e);
+      if (to <= from) continue;
+      // ref-link 那类被 trim 过的 span：item.str 偏移要减掉前导空格数才落回 textContent
+      const pad = +(span.dataset.pad || 0);
+      const len = span.textContent.length;
+      const lf = clamp(from - s - pad, 0, len);
+      const lt = clamp(to - s - pad, 0, len);
+      if (lt <= lf) continue;
+      for (const r of rangeRects(span, lf, lt)) {
+        if (r.width < 0.5) continue;
+        const mk = document.createElement('mark');
+        mk.dataset.mi = String(mi);
+        mk.style.left = `${(r.left - hr.left).toFixed(1)}px`;
+        mk.style.top = `${(r.top - hr.top).toFixed(1)}px`;
+        mk.style.width = `${r.width.toFixed(1)}px`;
+        mk.style.height = `${r.height.toFixed(1)}px`;
+        layer.appendChild(mk);
+      }
+    }
+  });
+  if (!layer.firstChild) return;
+  holder.appendChild(layer);
+  syncCurrentMark();
+}
+
+function paintAllSearch() {
+  for (let p = 1; p <= (state.numPages || 0); p++) paintSearchPage(p);
+}
+
+/**
+ * 画「引用出处」高亮：一块半透明黄色区域，盖住那句话在原文里的落点。
+ *
+ * 与搜索高亮分开实现，因为两者的输入不同：
+ *   - 搜索高亮（paintSearchPage）靠「命中字符串的字符区间」反算矩形；
+ *   - 这里服务端直接给了矩形（PDF 页面坐标系），只需按 viewport 缩放换算到像素。
+ * 合在一起要处理两套坐标系反而更容易错，所以拆开，各管各的图层。
+ *
+ * 矩形来自 `/paper/{f}/claim-locate`——用实词密度滑窗定位出来的一段原文，
+ * 不要求跟正文那句话字面一致（回译的英文往往不是论文原话）。见 app/reader.py。
+ */
+function paintClaimPage(pageNo, viewport) {
+  const holder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+  if (!holder) return;
+  holder.querySelectorAll('.claimLayer').forEach(el => el.remove());
+  if (holder.dataset.ready !== '1') return;
+  if (state.claim.box && state.claim.box.isConnected === false) state.claim.box = null;
+  // 已经点掉高亮：不画。别的页上残留的旧图层上面已经一并清掉了。
+  if (START_HL && !state.claim.on) return;
+  if (!START_RECT || START_RECT.length !== 4 || pageNo !== START_PAGE) return;
+  if (!viewport) return;
+
+  for(const [x0,y0,x1,y1] of (lensLines.length?lensLines:[START_RECT])) {
+  // 未缩放的 PDF 页高（pt）：viewport.height 是像素、scale 是缩放倍数，相除即得
+  const pageH = viewport.height / viewport.scale;
+  // viewport.convertToViewportPoint 能处理旋转页（有些 PDF 的页是横着的）
+  const p1 = pdfToCss(viewport, x0, y0, pageH);
+  const p2 = pdfToCss(viewport, x1, y1, pageH);
+  const left = Math.min(p1.x, p2.x);
+  const top = Math.min(p1.y, p2.y);
+  const width = Math.abs(p2.x - p1.x);
+  const height = Math.abs(p2.y - p1.y);
+  if (width < 1 || height < 1) return;
+
+  const layer = document.createElement('div');
+  layer.className = 'claimLayer';
+  const box = document.createElement('div');
+  box.className = 'claimBox';
+  // 四周各留 2px，让高亮不像贴死的色块，更像拿荧光笔划过
+  box.style.left = `${(left - 2).toFixed(1)}px`;
+  box.style.top = `${(top - 2).toFixed(1)}px`;
+  box.style.width = `${(width + 4).toFixed(1)}px`;
+  box.style.height = `${(height + 4).toFixed(1)}px`;
+  layer.appendChild(box);
+  holder.appendChild(layer);
+  state.claim.box = box;
+  }
+  if (state.claim.pendingScroll && !state.claim.userScrolled) {
+    void scrollClaimBoxIntoView(box);
+  }
+}
+
+// ---------- hl=1：按证据原文画「段落级」高亮 ----------
+// 证据卡片给的 q 是一段原文摘句。这里把它落到具体行上，整段涂黄，
+// 让人一眼看到"这句话在这一段的哪里"，而不用自己拿眼睛去扫整页。
+
+/** 归一化用于比对的字符，同时保留每个字符在 PDF 文本层中的原始偏移。 */
+function claimTextOffsets(text) {
+  let normalized = '';
+  const offsets = [];
+  let original = 0;
+  for (const character of text) {
+    const key = character.normalize('NFKC').toLowerCase().replace(/[\s\u00ad\u200b]/gu, '')
+      .replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"')
+      .replace(/[\u2010-\u2015\u2212]/g, '-');
+    normalized += key;
+    for (let i = 0; i < key.length; i++) offsets.push(original);
+    original += character.length;
+  }
+  offsets.push(original);
+  return { normalized, offsets };
+}
+
+function findClaimOffsets(pageText, quote) {
+  const needle = claimTextOffsets(quote).normalized;
+  if (needle.length < 8) return null;
+  const { normalized, offsets } = claimTextOffsets(pageText);
+  const start = normalized.indexOf(needle);
+  if (start === -1 || normalized.indexOf(needle, start + 1) !== -1) return null;
+  const end = start + needle.length - 1;
+  const last = offsets[end];
+  return { start: offsets[start], end: last + String.fromCodePoint(pageText.codePointAt(last)).length };
+}
+
+function claimBoxNeedsScroll(boxRect, viewRect, margin = 12) {
+  if (!boxRect || !viewRect) return false;
+  if (boxRect.top < viewRect.top + margin || boxRect.top > viewRect.bottom - margin) return true;
+  if (boxRect.height <= viewRect.height - margin * 2 && boxRect.bottom > viewRect.bottom - margin) {
+    return true;
+  }
+  return false;
+}
+
+async function scrollClaimBoxIntoView(box) {
+  if (!box || !box.isConnected || state.claim.userScrolled) return false;
+  scrollElIntoView(box);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (state.claim.userScrolled || !box.isConnected) return false;
+    if (claimBoxNeedsScroll(box.getBoundingClientRect(), viewerEl.getBoundingClientRect())) {
+      scrollElIntoView(box);
+    }
+  }
+  if (box.isConnected && !state.claim.userScrolled &&
+      !claimBoxNeedsScroll(box.getBoundingClientRect(), viewerEl.getBoundingClientRect())) {
+    state.claim.pendingScroll = false;
+  }
+  return true;
+}
+
+async function paintClaimText(pageNo) {
+  if (!state.claim.on || pageNo !== START_PAGE || !state.claim.text) return false;
+  const holder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+  if (!holder || holder.dataset.ready !== '1') return 'pending';
+  if (holder.querySelector('.claimLayer--hl')) return true;
+  // PDF.js text items can span a whole column. Evidence geometry has ONE
+  // authoritative path: exact server line/OCR coordinates, or explicit page-only.
+  return paintEvidenceLocation(pageNo, holder);
+}
+
+const ocrEvidenceRequests = new Map();
+function mergeClaimOutline(layer) {
+  // One outline for the evidence block; retain every matched line inside it.
+  const boxes = [...layer.querySelectorAll('.claimBox')];
+  if (boxes.length < 2) return;
+  const left = Math.min(...boxes.map(b => parseFloat(b.style.left)));
+  const top = Math.min(...boxes.map(b => parseFloat(b.style.top)));
+  const right = Math.max(...boxes.map(b => parseFloat(b.style.left)+parseFloat(b.style.width)));
+  const bottom = Math.max(...boxes.map(b => parseFloat(b.style.top)+parseFloat(b.style.height)));
+  const box = boxes[0];
+  box.style.left = `${left}px`; box.style.top = `${top}px`;
+  box.style.width = `${right-left}px`; box.style.height = `${bottom-top}px`;
+  boxes.slice(1).forEach(b => b.remove());
+}
+async function paintEvidenceLocation(pageNo, holder) {
+  // Use server PDF block coordinates when the browser's table text order differs;
+  // scans use OCR line coordinates from the same endpoint.
+  const key = `${PAPER}:${pageNo}:${state.claim.text}`;
+  if (!ocrEvidenceRequests.has(key)) {
+    ocrEvidenceRequests.set(key, fetch(`/paper/${encodeURIComponent(PAPER)}/claim-locate?page=${pageNo}&q=${encodeURIComponent(state.claim.text)}`)
+      .then(r => r.ok ? r.json() : null).catch(() => null));
+  }
+  const located = await ocrEvidenceRequests.get(key);
+  const liveHolder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`) || holder;
+  if (!state.claim.on || !located || !located.found || located.page !== pageNo) return false;
+  if (!liveHolder.isConnected || liveHolder.dataset.ready !== '1') return 'pending';
+  const existing = liveHolder.querySelector('.claimLayer--hl .claimBox');
+  if (existing) {
+    state.claim.box = existing;
+    return true;
+  }
+  const rec = state.rendered.get(pageNo);
+  if (!rec) return 'pending';
+  const viewport = rec.viewport;
+  const layer = document.createElement('div');
+  layer.className = 'claimLayer claimLayer--hl';
+  for (const rect of located.rects || []) {
+    const a = pdfToCss(viewport, rect[0], rect[1], viewport.height / viewport.scale);
+    const b = pdfToCss(viewport, rect[2], rect[3], viewport.height / viewport.scale);
+    const box = document.createElement('div');
+    box.className = 'claimBox';
+    box.style.left = `${Math.min(a.x,b.x)-2}px`;
+    box.style.top = `${Math.min(a.y,b.y)-2}px`;
+    box.style.width = `${Math.abs(b.x-a.x)+4}px`;
+    box.style.height = `${Math.abs(b.y-a.y)+4}px`;
+    layer.appendChild(box);
+  }
+  if (!layer.firstChild) return false;
+  mergeClaimOutline(layer);
+  liveHolder.appendChild(layer);
+  claimLocationEl.hidden = true;
+  state.claim.box = layer.querySelector('.claimBox');
+  if (state.claim.pendingScroll && !state.claim.userScrolled && state.claim.box) {
+    void scrollClaimBoxIntoView(state.claim.box);
+  }
+  return true;
+}
+
+/** 点掉高亮：全部页清干净，只留正文。 */
+function clearClaimHighlight() {
+  state.claim.on = false;
+  state.claim.box = null;
+  state.claim.pendingScroll = false;
+  pagesEl.querySelectorAll('.claimLayer').forEach(el => el.remove());
+}
+
+// 点高亮即取消。.claimLayer 本身 pointer-events:none，只有 .claimBox 收事件，
+// 所以不会挡住选字和正文里的引用点击。
+pagesEl.addEventListener('click', ev => {
+  if (!START_HL || !state.claim.on) return;
+  const hit = ev.target.closest('.claimBox');
+  if (!hit) return;
+  const sel = window.getSelection();
+  if (sel && !sel.isCollapsed && String(sel)) return;   // 正在选字就放过
+  ev.stopPropagation();
+  clearClaimHighlight();
+}, true);
+
+/** PDF 用户坐标 → 页面内 CSS 像素（左上原点）。
+ *
+ * 这里有个必须记住的坑：**两套 PDF 坐标系的 y 轴方向相反**。
+ *   - pymupdf（服务端 `/paper/{f}/claim-locate` 用它算 rect）原点在**左上**，y 向下增长；
+ *   - pdf.js（本页渲染用它）沿用 PDF 规范，原点在**左下**，y 向上增长。
+ * 所以送进来的 y 要先按页高翻转，否则高亮会上下镜像（实测 Attention 第 2 页
+ * 正确位置 y≈302，不翻转会落到 y≈792-360=432，整整错开一段）。
+ *
+ * 翻转之后交给 viewport.convertToViewportPoint 处理缩放与旋转，
+ * 不自己写矩阵，旋转页（rotation≠0）才不会错位。
+ */
+function pdfToCss(viewport, x, y, pageHeightPt) {
+  // Do not infer unrotated page height from viewport.height: at 90/270 degrees
+  // it is the page width. viewBox also retains a non-zero CropBox origin.
+  return CitationGeometry.point(viewport, x, y, pageHeightPt);
+}
+
+/**
+ * 把「引用出处」那块高亮滚进视口。
+ *
+ * 为什么要等：paintClaimPage 是在 renderPage 里画的，而 START_PAGE 那一页
+ * 可能还在渲染队列里。这里轮询到 .claimBox 出现（或超时）再滚，
+ * 否则滚到的是空白占位块，用户看到的是「什么都没高亮」。
+ */
+async function scrollToClaim() {
+  if (START_HL) {
+    if (!state.pdf || START_PAGE > state.numPages) {
+      claimLocationEl.textContent = '引用页不可用，请核对论文版本和页码。';
+      claimLocationEl.hidden = false;
+      return;
+    }
+    await ensureRendered(START_PAGE, 8000);
+    const painted = await paintClaimText(START_PAGE);
+    if (painted === false) {
+      showPageOnlyLocation(Math.min(START_PAGE, state.numPages || START_PAGE));
+      return;
+    }
+  }
+  for (let i = 0; i < 60; i++) {
+    if (START_HL) {
+      const holder = pagesEl.querySelector(`.page[data-page="${START_PAGE}"]`);
+      if (holder && holder.dataset.ready === '1' && !holder.querySelector('.claimLayer--hl') && state.claim.on) {
+        const painted = await paintClaimText(START_PAGE);
+        if (painted === false) {
+          showPageOnlyLocation(Math.min(START_PAGE, state.numPages || START_PAGE));
+          return;
+        }
+      }
+    }
+    const box = START_HL
+      ? pagesEl.querySelector('.claimLayer--hl .claimBox')
+      : pagesEl.querySelector(`.page[data-page="${START_PAGE}"] .claimLayer .claimBox`);
+    if (box && box.isConnected) {
+      state.claim.box = box;
+      await scrollClaimBoxIntoView(box);
+      if (!state.claim.pendingScroll || state.claim.userScrolled) return;
+    }
+    await new Promise(r => setTimeout(r, 120));
+  }
+  if (!START_HL) console.warn('引用出处高亮迟迟没出现，可能这一页渲染失败');
+}
+
+/** 取某页 pdf.js viewport（已渲染过就复用，没渲染就先渲一页）。 */
+async function waitForPageViewport(pageNo) {
+  for (let i = 0; i < 40; i++) {
+    const holder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+    const rec = state.rendered.get(pageNo);
+    if (holder && rec && rec.canvas) return rec.canvas.__viewport || null;
+    await new Promise(r => setTimeout(r, 120));
+  }
+  return null;
+}
+
+/** 当前命中染成橙色：所有页一起刷，切页后旧页不会残留橙色。 */
+function syncCurrentMark() {
+  const cur = String(state.search.idx);
+  pagesEl.querySelectorAll('.searchLayer mark').forEach(mk => {
+    mk.classList.toggle('cur', mk.dataset.mi === cur);
+  });
+}
+
+/** span 内 [from,to) 这段文字的真实矩形（穿透内层 span，一行一个矩形）。 */
+function rangeRects(root, from, to) {
+  const nodes = [];
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walk.nextNode())) nodes.push(n);
+  let acc = 0, sn = null, so = 0, en = null, eo = 0;
+  for (const node of nodes) {
+    const len = node.nodeValue.length;
+    if (sn === null && from < acc + len) { sn = node; so = from - acc; }
+    if (sn !== null && to <= acc + len) { en = node; eo = to - acc; break; }
+    acc += len;
+  }
+  if (!sn || !en) return [];
+  const r = document.createRange();
+  r.setStart(sn, so);
+  r.setEnd(en, eo);
+  return [...r.getClientRects()];
+}
+
+function updateFindCount() {
+  const n = state.search.matches.length;
+  if (!state.search.q) {
+    findCountEl.textContent = '';
+    findCountEl.classList.remove('none');
+    findPrevEl.disabled = true;
+    findNextEl.disabled = true;
+    return;
+  }
+  findCountEl.classList.toggle('none', n === 0);
+  findCountEl.textContent = n ? `第 ${state.search.idx + 1} / 共 ${n} 个` : '没有找到';
+  findPrevEl.disabled = n === 0;
+  findNextEl.disabled = n === 0;
+}
+
+/** 跳到第 i 个命中（环形）：先确保那一页渲染出来，再把高亮块滚进视口。 */
+async function gotoMatch(i) {
+  const n = state.search.matches.length;
+  if (!n) return;
+  const idx = ((i % n) + n) % n;
+  state.search.idx = idx;
+  updateFindCount();
+  const m = state.search.matches[idx];
+  const myId = ++state.search.navId;
+  const ok = await ensureRendered(m.page);
+  if (myId !== state.search.navId) return;   // 连按回车：只认最后一次
+  paintSearchPage(m.page);
+  syncCurrentMark();
+  if (!ok) return;
+  const mk = pagesEl.querySelector(
+    `.page[data-page="${m.page}"] .searchLayer mark[data-mi="${idx}"]`);
+  if (!mk) return;
+  scrollElIntoView(mk);
+  state.currentPage = m.page;
+  {const u=new URL(location.href);u.searchParams.set('page',String(state.currentPage));history.replaceState(null,'',u)}
+  pageInputEl.value = String(m.page);
+  markActiveSection(m.page);
+  transFollowPage();
+}
+
+let findTick = null;
+
+function runFindNow() {
+  if (!state.pdf) return;
+  const q = findInputEl.value.trim();
+  state.search.q = q;
+  state.search.matches = [];
+  state.search.idx = -1;
+  if (!q) {
+    paintAllSearch();   // 清空查询：把旧高亮全部抹掉
+    updateFindCount();
+    return;
+  }
+  scanSearch(q);
+}
+
+function openFind() {
+  findBarEl.hidden = false;
+  findInputEl.focus();
+  findInputEl.select();
+}
+
+function closeFind() {
+  findBarEl.hidden = true;
+  findInputEl.blur();
+}
+
+/** 换论文 / 重置：查询、命中、文本缓存、DOM 高亮一起清。 */
+function resetSearch() {
+  state.tcCache = new Map();
+  state.search.texts = new Map();
+  state.search.q = '';
+  state.search.matches = [];
+  state.search.idx = -1;
+  state.search.scanId++;
+  state.search.navId++;
+  pagesEl.querySelectorAll('.searchLayer').forEach(el => el.remove());
+  if (findInputEl) findInputEl.value = '';
+  updateFindCount();
+}
+
+findInputEl.addEventListener('input', () => {
+  clearTimeout(findTick);
+  findTick = setTimeout(runFindNow, 200);
+});
+findInputEl.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter') {
+    ev.preventDefault();
+    clearTimeout(findTick);
+    if (findInputEl.value.trim() !== state.search.q) runFindNow();   // 还没扫完就直接用新词扫
+    else if (state.search.matches.length) gotoMatch(state.search.idx + (ev.shiftKey ? -1 : 1));
+  } else if (ev.key === 'Escape') {
+    closeFind();
+  }
+});
+findPrevEl.addEventListener('click', () => gotoMatch(state.search.idx - 1));
+findNextEl.addEventListener('click', () => gotoMatch(state.search.idx + 1));
+findCloseEl.addEventListener('click', closeFind);
+findToggleEl.addEventListener('click', () => {
+  if (findBarEl.hidden) openFind(); else closeFind();
+});
+
+document.addEventListener('keydown', ev => {
+  // 接管浏览器自带的"页内查找"：正文是 canvas，原生查找只能搜到透明文字层的一半
+  if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'f' || ev.key === 'F')) {
+    ev.preventDefault();
+    openFind();
+    return;
+  }
+  if (ev.key === 'Escape' && !findBarEl.hidden) closeFind();
+});
+
+// 点高亮跳过去：高亮块 pointer-events:none，靠坐标命中，不拦选字与引用点击
+pagesEl.addEventListener('click', ev => {
+  if (!state.search.matches.length) return;
+  if (ev.target.closest('.cite, .cite-a, .cite-n, .ref-link')) return;
+  const sel = window.getSelection();
+  if (sel && !sel.isCollapsed && String(sel)) return;   // 正在选字，别抢
+  const pageEl = ev.target.closest('.page');
+  if (!pageEl) return;
+  for (const mk of pageEl.querySelectorAll('.searchLayer mark')) {
+    const r = mk.getBoundingClientRect();
+    if (ev.clientX >= r.left - 1 && ev.clientX <= r.right + 1 &&
+        ev.clientY >= r.top - 1 && ev.clientY <= r.bottom + 1) {
+      gotoMatch(+mk.dataset.mi);
+      return;
+    }
+  }
+});
+
+// ---------- 跳转 ----------
+// 用 getBoundingClientRect 算"这一页在滚动容器里的绝对位置"：
+// 不依赖 offsetParent 是 #pages 还是 body，窗口/内边距变化都不会偏。
+function pageTop(pageNo) {
+  const el = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const vr = viewerEl.getBoundingClientRect();
+  return r.top - vr.top + viewerEl.scrollTop;
+}
+
+const r12Remember=R12.reader(state,viewerEl,jumpToPage,pageTop);
+function jumpToPage(pageNo, opts = {}) {
+  if (!opts.silent && pageNo!==state.currentPage) r12Remember();
+  if (!opts.silent && state.claim) state.claim.pendingScroll = false;
+  const n = clamp(pageNo, 1, state.numPages || 1);
+  const top = pageTop(n);
+  if (top != null) viewerEl.scrollTo({ top: Math.max(0, top - 12), behavior: 'auto' });
+  state.currentPage = n;
+  {const u=new URL(location.href);u.searchParams.set('page',String(state.currentPage));history.replaceState(null,'',u)}
+  pageInputEl.value = String(n);
+  markActiveSection(n);
+  transFollowPage();
+  // 目标页可能还没渲染（懒加载），滚过去后立刻补渲染
+  requestAnimationFrame(() => renderPage(n));
+  if (opts.land) {
+    // 从表格/公式清单跳过来：把整页圈一下，否则满屏公式分不清点到哪了
+    const holder = pagesEl.querySelector(`.page[data-page="${n}"]`);
+    if (holder) {
+      holder.classList.add('land');
+      clearTimeout(holder._landT);
+      holder._landT = setTimeout(() => holder.classList.remove('land'), 2600);
+    }
+  }
+  if (state.viewMode === 'col') requestAnimationFrame(applyColSide);
+  if (!opts.silent) closeDrawer();
+}
+
+function jumpToReferences() {
+  if (!state.refPage) {
+    toast('这篇没有解析到 References 章节');
+    return;
+  }
+  if (state.refPage === state.currentPage) {
+    toast('已经在上文/参考文献页附近了');
+    return;
+  }
+  // 记住当前位置：References 看完能一键回来
+  state.backTo = { page: state.currentPage, top: viewerEl.scrollTop };
+  backJumpPageEl.textContent = String(state.currentPage);
+  jumpToPage(state.refPage);
+  backJumpEl.hidden = false;
+}
+
+/** 等某一页渲染完：懒加载是异步的，跳过去要等文本层出来才能精确定位。 */
+async function ensureRendered(pageNo, timeoutMs = 2500) {
+  const holder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+  if (!holder) return false;
+  // 有过 relayout 后 canvas 还在但文本层被重建的情况：光看 ready 标记不够
+  if (holder.dataset.ready === '1' && holder.querySelector('.textLayer span')) return true;
+  if (holder.dataset.ready === '1') delete holder.dataset.ready;
+  await renderPage(pageNo);
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    if (holder.dataset.ready === '1') return true;
+    await new Promise(r => setTimeout(r, 60));
+  }
+  return holder.dataset.ready === '1';
+}
+
+function refEntryEls(n) {
+  return [...pagesEl.querySelectorAll('.textLayer span[data-refn]')]
+    .filter(el => el.dataset.refn === String(n));
+}
+
+function pageHasRefEntries(pageNo) {
+  return !!pagesEl.querySelector(`.page[data-page="${pageNo}"] .textLayer span[data-refn]`);
+}
+
+function citeEls(n) {
+  const exact = [...pagesEl.querySelectorAll('.textLayer span.cite-n')]
+    .filter(el => el.dataset.n === String(n));
+  if (exact.length) return exact;
+  return [...pagesEl.querySelectorAll('.textLayer span.cite[data-nums]')]
+    .filter(el => citeRangeHas(el.dataset.nums, n));
+}
+
+/** 只看某一页里的引用 span（回跳时不能用全文档第一个，它可能在别的页上）。 */
+function citeElsIn(pageNo, n) {
+  const pageEl = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+  if (!pageEl) return [];
+  const exact = [...pageEl.querySelectorAll('.textLayer span.cite-n')]
+    .filter(el => el.dataset.n === String(n));
+  if (exact.length) return exact;
+  return [...pageEl.querySelectorAll('.textLayer span.cite[data-nums]')]
+    .filter(el => citeRangeHas(el.dataset.nums, n));
+}
+
+/** 把某个文本层 span 滚到视口上部 1/4 处，别让它贴在窗口最顶上。 */
+function scrollElIntoView(el) {
+  const vr = viewerEl.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const target = viewerEl.scrollTop + (r.top - vr.top) - Math.min(110, viewerEl.clientHeight * 0.24);
+  viewerEl.scrollTo({ top: Math.max(0, target), behavior: 'auto' });
+}
+
+/** 命中高亮 2.6 秒，让人看清跳到哪一行了。 */
+function flashEl(el) {
+  if (el.dataset.refn) el = el.querySelector('.ref-link') || el;
+  el.classList.add('hit');
+  clearTimeout(el._hitT);
+  el._hitT = setTimeout(() => el.classList.remove('hit'), 2600);
+}
+
+function rememberBack() {
+  state.backTo = { page: state.currentPage, top: viewerEl.scrollTop };
+  backJumpPageEl.textContent = String(state.currentPage);
+  backJumpEl.hidden = false;
+}
+
+/** 找回「当初点进来的那个引用 span」：编号引用看 data-n，作者-年份引用看 data-key。 */
+function originCiteEl() {
+  const o = state.citeOrigin;
+  if (!o) return null;
+  const pageEl = pagesEl.querySelector(`.page[data-page="${o.page}"]`);
+  if (!pageEl) return null;
+  if (/^\d+$/.test(o.key)) {
+    const exact = [...pageEl.querySelectorAll('.textLayer span.cite-n')]
+      .find(el => el.dataset.n === o.key);
+    if (exact) return exact;
+    return [...pageEl.querySelectorAll('.textLayer span.cite[data-nums]')]
+      .find(el => citeRangeHas(el.dataset.nums, o.key)) || null;
+  }
+  return [...pageEl.querySelectorAll('.textLayer span.cite-a')]
+    .find(el => el.dataset.key === o.key) || null;
+}
+
+/**
+ * 正文 [n] → References 第 n 条（赛题 1.3.2 第 2 条的前半段）。
+ * 条目在 References 起始页之后的几页里也常见，所以往下最多翻 12 页找；
+ * 一页上一条编号都没有，说明已经离开 References 区，就不再往下翻。
+ */
+async function jumpToCitation(n) {
+  if (!state.refPage) {
+    toast('这篇没有解析到 References 章节');
+    return;
+  }
+  const before = { page: state.currentPage, top: viewerEl.scrollTop };
+  const last = Math.min(state.refPage + 12, state.numPages);
+  let foundPage = null;
+  for (let p = state.refPage; p <= last; p++) {
+    await ensureRendered(p);
+    if (refEntryEls(n).length) { foundPage = p; break; }
+    if (p > state.refPage && !pageHasRefEntries(p)) break;
+  }
+  if (!foundPage) {
+    // 优雅降级：找不到条目就退回粗粒度（跳 References 章节页），不白屏
+    toast(`没定位到第 ${n} 条条目，已跳到 References 起始页`);
+    state.backTo = before;
+    backJumpPageEl.textContent = String(before.page);
+    jumpToPage(state.refPage, { silent: true });
+    backJumpEl.hidden = false;
+    return;
+  }
+  jumpToPage(foundPage, { silent: true });
+  await ensureRendered(foundPage);
+  const el = refEntryEls(n)[0];
+  if (el) { scrollElIntoView(el); flashEl(el); }
+  state.backTo = before;
+  backJumpPageEl.textContent = String(before.page);
+  backJumpEl.hidden = false;
+}
+
+/**
+ * 作者-年份引用 → References 里的条目（赛题 1.3.2 第 2 条的作者-年份版）。
+ * 难点：pdf.js 把一条参考文献切成好几个文本块（"Sergey Ioffe and Christian
+ * Szegedy." / "In ICLR, 2015."），姓氏和年份往往不在同一个块里。所以这里把整页
+ * 文本块按顺序拼成一条长串，先找姓氏，再在它后面 420 字内找年份，最后把字符位置
+ * 映射回具体的 span。命中记成 {page, index, needle}，回 DOM 时按下标取最准。
+ */
+async function findRefEntryByAuthor(ay) {
+  if (state.authorIndex.has(ay.key)) return state.authorIndex.get(ay.key);
+  if (!state.pdf || !state.refPage) return null;
+  const last = Math.min(state.refPage + 15, state.numPages);
+  const surname = ay.surname.toLowerCase();
+  for (let p = state.refPage; p <= last; p++) {
+    await ensureRendered(p);
+    // 只取直接子 span（每个 pdf.js 文本块一个），不要把它内部再嵌的 .ref-link / .cite-n
+    // 也数进来，否则拼出来的整页文字会重复、字符位置映射也会错位
+    const spans = [...pagesEl.querySelectorAll(`.page[data-page="${p}"] .textLayer > span`)];
+    if (!spans.length) continue;
+    let flat = '';
+    const map = [];   // 每段在 flat 里的字符区间，用来把命中位置映射回 span
+    spans.forEach((s, i) => {
+      const t = (s.textContent || '').replace(/\s+/g, ' ');
+      map.push({ start: flat.length, end: flat.length + t.length, i });
+      flat += t + ' ';
+    });
+    const low = flat.toLowerCase();
+    let from = 0;
+    while (true) {
+      const at = low.indexOf(surname, from);
+      if (at < 0) break;
+      from = at + surname.length;
+      // 年份要在同一个条目的可视范围里（姓氏之后 420 字内），否则是同名不同篇
+      if (!flat.slice(at, at + 420).includes(ay.year)) continue;
+      const item = map.find(m => m.start <= at && at < m.end);
+      if (!item) continue;
+      const span = spans[item.i];
+      const hit = {
+        page: p,
+        index: item.i,
+        needle: (span.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24),
+      };
+      state.authorIndex.set(ay.key, hit);
+      return hit;
+    }
+  }
+  state.authorIndex.set(ay.key, null);
+  return null;
+}
+
+/** 在某一页的文本层里找回条目那一行：优先按下标，退化时按开头若干字。 */
+function refSpanByNeedle(pageNo, needle, index) {
+  const spans = [...pagesEl.querySelectorAll(`.page[data-page="${pageNo}"] .textLayer > span`)];
+  if (typeof index === 'number' && spans[index]) return spans[index];
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim();
+  const want = norm(needle).slice(0, 18);
+  return spans.find(s => norm(s.textContent).startsWith(want)) || null;
+}
+
+async function jumpToAuthorCitation(ay) {
+  if (!state.refPage) {
+    toast('这篇没有解析到 References 章节');
+    return;
+  }
+  const before = { page: state.currentPage, top: viewerEl.scrollTop };
+  const hit = await findRefEntryByAuthor(ay);
+  if (!hit) {
+    // 优雅降级：找不到条目就跳 References 起始页，别让点击像没反应
+    toast(`没在 References 里找到 ${ay.surname} ${ay.year}，已跳到起始页`);
+    state.backTo = before;
+    backJumpPageEl.textContent = String(before.page);
+    jumpToPage(state.refPage, { silent: true });
+    backJumpEl.hidden = false;
+    return;
+  }
+  jumpToPage(hit.page, { silent: true });
+  await ensureRendered(hit.page);
+  const el = refSpanByNeedle(hit.page, hit.needle, hit.index);
+  if (el) { scrollElIntoView(el); flashEl(el); }
+  state.backTo = before;
+  backJumpPageEl.textContent = String(before.page);
+  backJumpEl.hidden = false;
+}
+
+/** 扫正文页（References 之前），找编号 n 第一次被引用的页码；结果缓存。 */
+async function findFirstBodyCitation(n) {
+  if (state.citeIndex.has(n)) return state.citeIndex.get(n);
+  const pdf = state.pdf;
+  if (!pdf) return null;
+  const stop = state.refPage ? state.refPage - 1 : state.numPages;
+  for (let p = 1; p <= stop; p++) {
+    const page = await pdf.getPage(p);
+    const tc = await page.getTextContent({ normalizeWhitespace: false });
+    for (const item of tc.items) {
+      if (!item.str) continue;
+      CITE_RE.lastIndex = 0;
+      let m;
+      while ((m = CITE_RE.exec(item.str)) !== null) {
+        const nums = citationNumbers(m[0]);
+        if (nums.includes(n)) { state.citeIndex.set(n, p); return p; }
+      }
+    }
+  }
+  state.citeIndex.set(n, null);
+  return null;
+}
+
+/** References 条目编号 → 正文里引用它的位置（赛题 1.3.2 第 2 条的后半段）。 */
+async function jumpToBodyCitation(n) {
+  const before = { page: state.currentPage, top: viewerEl.scrollTop };
+  const origin = state.citeOrigin && state.citeOrigin.key === String(n) ? state.citeOrigin : null;
+  let pageNo = origin ? origin.page : null;   // 优先回到"当初点进来的那一页"
+  if (!pageNo) pageNo = await findFirstBodyCitation(n);
+  if (!pageNo) {
+    toast(`正文里没找到 [${n}]，可能只在参考文献里出现`);
+    return;
+  }
+  jumpToPage(pageNo, { silent: true });
+  await ensureRendered(pageNo);
+  // 只在这一页里找：全文档第一个 .cite-n 可能落在别的页上，会把视口又带偏
+  let el = citeElsIn(pageNo, n)[0];
+  if (!el && origin) {                 // 这一页的文本层可能被重建过，强制再来一次
+    const holder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+    if (holder && holder.dataset.ready === '1') {
+      delete holder.dataset.ready;
+      await ensureRendered(pageNo);
+      el = citeElsIn(pageNo, n)[0];
+    }
+  }
+  if (el) { scrollElIntoView(el); flashEl(el); }
+  else if (origin) viewerEl.scrollTo({ top: Math.max(0, origin.top), behavior: 'auto' });
+  state.backTo = before;
+  backJumpPageEl.textContent = String(before.page);
+  backJumpEl.hidden = false;
+}
+
+backJumpEl.addEventListener('click', () => {
+  const back = state.backTo;
+  if (!back) return;
+  viewerEl.scrollTop = back.top;
+  state.currentPage = back.page;
+  {const u=new URL(location.href);u.searchParams.set('page',String(state.currentPage));history.replaceState(null,'',u)}
+  pageInputEl.value = String(back.page);
+  markActiveSection(back.page);
+  transFollowPage();
+  backJumpEl.hidden = true;
+  state.backTo = null;
+  requestAnimationFrame(async () => {
+    await renderPage(back.page);
+    // 回到原位后把当初那个引用闪一下：只闪不滚，别把刚恢复的滚动位置又带走
+    const el = originCiteEl();
+    if (el) flashEl(el);
+  });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !selBtnEl.hidden) {
+    selBtnEl.hidden = true;   // 先关划词浮钮，别把"返回原位置"一起吞掉
+    return;
+  }
+  // 悬停翻译卡片：Esc 关掉（钉住的也算关，Esc 就是明确的"我要它消失"）
+  if (e.key === 'Escape' && !hoverCardEl.hidden) {
+    hover.pinned = false;
+    hoverPinEl.classList.remove('on');
+    hoverPinEl.textContent = '钉住';
+    hover.current = '';
+    hoverCardEl.hidden = true;
+    clearHoverHit();
+    return;
+  }
+  if (e.key === 'Escape' && !backJumpEl.hidden) {
+    backJumpEl.click();
+  }
+});
+
+function markActiveSection(pageNo) {
+  let active = null;
+  state.tocAnchors.forEach(a => {
+    const p = parseInt(a.dataset.page || '0', 10);
+    if (p && p <= pageNo) active = a;
+  });
+  state.tocAnchors.forEach(a => a.classList.toggle('active', a === active));
+  if (active) {
+    // 当前小节被折叠在收起的一级标题里时，自动展开祖先，不然高亮看不见
+    let host = active.closest('.sec');
+    while (host) {
+      if (host.classList.contains('collapsed')) {
+        host.classList.remove('collapsed');
+        const caret = host.querySelector(':scope > a > .caret');
+        if (caret) caret.textContent = '▾';
+      }
+      host = host.parentElement ? host.parentElement.closest('.sec') : null;
+    }
+    const r = active.getBoundingClientRect();
+    const box = sidebarEl.getBoundingClientRect();
+    if (r.top < box.top + 40 || r.bottom > box.bottom - 40) {
+      active.scrollIntoView({ block: 'center' });
+    }
+  }
+}
+
+// 滚动时更新"当前第几页"：以视口中线落在哪一页为准
+let scrollTick = null;
+viewerEl.addEventListener('scroll', () => {
+  if (scrollTick) return;
+  scrollTick = requestAnimationFrame(() => {
+    scrollTick = null;
+    // 工作台 iframe 可能同时容纳多页，按引用落点附近的页更新页码。
+    const offset = viewerEl.clientHeight * 0.35;
+    const mid = viewerEl.scrollTop + (STRICT_PAGE ? Math.min(offset, 110) : offset);
+    let cur = 1;
+    for (let i = 0; i < state.dims.length; i++) {
+      const top = pageTop(i + 1);
+      if (top == null) break;
+      if (top <= mid) cur = i + 1; else break;
+    }
+    if (cur !== state.currentPage) {
+      state.currentPage = cur;
+  {const u=new URL(location.href);u.searchParams.set('page',String(state.currentPage));history.replaceState(null,'',u)}
+      pageInputEl.value = String(cur);
+      markActiveSection(cur);
+      transFollowPage();
+    }
+  });
+});
+
+// ---------- 顶栏交互 ----------
+pageInputEl.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const n = parseInt(pageInputEl.value, 10);
+  if (!n) return;
+  jumpToPage(n);
+  pageInputEl.blur();
+});
+pageInputEl.addEventListener('blur', () => {
+  pageInputEl.value = String(state.currentPage || 1);
+});
+
+/** 按当前 viewMode/zoom 重新布局所有占位页，并补渲染视口附近的页。 */
+function relayout() {
+  if (!state.pdf || !state.dims.length) return;
+  // Save a page-relative reading anchor BEFORE replacing page dimensions.
+  // Keeping absolute scrollTop moves the reader to another page after zoom.
+  const view = viewerEl.getBoundingClientRect();
+  const inset = Math.min(110, viewerEl.clientHeight * 0.24);
+  const visibleClaim = [...pagesEl.querySelectorAll('.claimBox')].find(box => {
+    const r = box.getBoundingClientRect();
+    return r.bottom > view.top && r.top < view.bottom;
+  });
+  const pendingClaim = !visibleClaim && state.claim.pendingScroll && !state.claim.userScrolled
+    ? pagesEl.querySelector('.claimBox')
+    : null;
+  const claimAnchorBox = visibleClaim || pendingClaim;
+  const anchorPage = claimAnchorBox ? claimAnchorBox.closest('.page')
+    : [...pagesEl.querySelectorAll('.page')].find(el => {
+      const r = el.getBoundingClientRect();
+      return r.top <= view.top + inset && r.bottom > view.top + inset;
+    });
+  let anchor = null;
+  if (anchorPage) {
+    const r = anchorPage.getBoundingClientRect();
+    const y = claimAnchorBox
+      ? Math.max(view.top, Math.min(view.bottom - 24, claimAnchorBox.getBoundingClientRect().top))
+      : view.top + inset;
+    anchor = { page: anchorPage.dataset.page, fraction: (y-r.top)/Math.max(1,r.height), offset: y-view.top };
+  }
+  computeBaseScale();
+  const scale = scaleNow();
+  cancelRenders();          // 旧尺寸的渲染任务作废，否则新任务会被卡住
+  state.rendered.clear();
+  pagesEl.querySelectorAll('.page').forEach((el, i) => {
+    const d = state.dims[i];
+    if (!d) return;
+    el.dataset.ready = '';
+    el.innerHTML = '';
+    el.style.width = `${Math.floor(d.w * scale)}px`;
+    el.style.height = `${Math.floor(d.h * scale)}px`;
+  });
+  applyPagesLayout();
+  if (anchor) {
+    const page = pagesEl.querySelector(`.page[data-page="${anchor.page}"]`);
+    if (page) {
+      const top = page.getBoundingClientRect().top - viewerEl.getBoundingClientRect().top + viewerEl.scrollTop;
+      viewerEl.scrollTo({ top: Math.max(0, top + anchor.fraction*page.getBoundingClientRect().height-anchor.offset), behavior: 'auto' });
+    }
+  }
+  // 重新按当前视口渲染可见页
+  const top = viewerEl.scrollTop;
+  for (let i = 1; i <= state.numPages; i++) {
+    const el = pagesEl.querySelector(`.page[data-page="${i}"]`);
+    if (!el) continue;
+    const pTop = pageTop(i);
+    if (pTop == null) continue;
+    if (pTop + el.offsetHeight > top - 600 && pTop < top + viewerEl.clientHeight + 900) {
+      renderPage(i);
+    }
+  }
+  applyColSide();
+}
+
+function setZoom(z) {
+  state.zoom = clamp(z, 0.5, 3);
+  zoomLabelEl.textContent = `${Math.round(state.zoom * 100)}%`;
+  relayout();
+}
+
+/** 视图开关：适合宽度 / 实际大小(100%) / 双页并排 / 按栏看（赛题 1.3.1 排版那一条）。 */
+function setViewMode(mode) {
+  if (!['fit', 'actual', 'two', 'col'].includes(mode)) return;
+  if (mode === 'col' && state.viewMode === 'col') {
+    state.colSide = state.colSide === 'left' ? 'right' : 'left';   // 再点一次换栏
+    syncColBtn();
+    applyColSide();
+    return;
+  }
+  state.viewMode = mode;
+  if (mode === 'col' && !colGeo(state.currentPage)) {
+    toast('这篇没判定出双栏版式，按栏看等同适合宽度');
+  }
+  state.zoom = 1;   // 换模式从基准比例重新开始，避免"1:1 → 双页"叠成 300%
+  zoomLabelEl.textContent = '100%';
+  document.querySelectorAll('.viewmodes .icon-btn').forEach(b => {
+    b.classList.toggle('on', b.dataset.mode === mode);
+  });
+  syncColBtn();
+  relayout();
+  applyColSide();
+}
+
+/** 按栏按钮上显示"按栏·左/右"，让人一眼知道现在看的是哪一栏。 */
+function syncColBtn() {
+  const btn = document.getElementById('viewCol');
+  if (!btn) return;
+  btn.textContent = state.viewMode === 'col' ? `按栏·${state.colSide === 'left' ? '左' : '右'}` : '按栏';
+}
+document.getElementById('viewFit').addEventListener('click', () => setViewMode('fit'));
+document.getElementById('viewActual').addEventListener('click', () => setViewMode('actual'));
+document.getElementById('viewTwo').addEventListener('click', () => setViewMode('two'));
+document.getElementById('viewCol').addEventListener('click', () => setViewMode('col'));
+document.getElementById('zoomIn').addEventListener('click', () => setZoom(state.zoom + 0.1));
+document.getElementById('zoomOut').addEventListener('click', () => setZoom(state.zoom - 0.1));
+
+// 章节树抽屉（窄屏）
+function openDrawer() { sidebarEl.classList.add('open'); scrimEl.classList.add('show'); }
+function closeDrawer() { sidebarEl.classList.remove('open'); scrimEl.classList.remove('show'); }
+document.getElementById('treeToggle').addEventListener('click', () => {
+  if (sidebarEl.classList.contains('open')) closeDrawer(); else openDrawer();
+});
+scrimEl.addEventListener('click', closeDrawer);
+
+absBoxEl.addEventListener('click', () => absBoxEl.classList.toggle('open'));
+
+const find21=document.querySelector('#paperFind'),hits21=document.querySelector('#paperHits');
+let library21=[];
+function renderHits21(){
+ const q=find21.value.toLowerCase().trim(),box=find21.getBoundingClientRect();
+ hits21.style.left=Math.max(4,Math.min(box.left,innerWidth-530))+'px';hits21.style.top=(box.bottom+5)+'px';
+ hits21.replaceChildren();
+ for(const r of library21.filter(r=>[r.title,r.filename,r.arxiv_id].join(' ').toLowerCase().includes(q))){
+ const b=document.createElement('button'),m=document.createElement('small');m.textContent=[r.year,r.filename].filter(Boolean).join(' · ');b.append(r.title||r.filename,m);
+ b.onclick=()=>{location.href=pageUrl(r.filename,1)};hits21.append(b)
+ }
+ if(!hits21.children.length)hits21.textContent='未匹配到论文';
+ hits21.hidden=false;
+}
+find21.onfocus=()=>{find21.value='';renderHits21()};find21.oninput=renderHits21;
+function close21(){hits21.hidden=true;find21.value=library21.find(r=>r.filename===PAPER)?.title||''}
+find21.onkeydown=e=>{if(e.key==='Enter')hits21.querySelector('button')?.click();if(e.key==='Escape'){close21();find21.blur()}};
+document.addEventListener('pointerdown',e=>{if(e.target!==find21&&!hits21.contains(e.target))close21()});
+paperSelectEl.addEventListener('change', () => {
+  const name = paperSelectEl.value;
+  if (name && name !== PAPER) location.href = pageUrl(name, 1);
+});
+
+// 窗口宽度变化：重新算"适合宽度"，否则手机上会横向溢出
+let resizeTick = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTick);
+  resizeTick = setTimeout(() => {
+    if (!state.pdf || !state.dims.length) return;
+    relayout();
+  }, 220);
+});
+
+// ---------- 中文翻译（1.3.3）----------------
+// 三条路对应赛题三个小节：
+//   1.3.3.1 部分翻译：选中正文 → 浮出「译」→ POST /translate/selection
+//   1.3.3.2 整篇翻译：「本页 / 全文」→ GET /paper/{f}/translate（SSE 逐页出活，后端按页缓存）
+//   1.3.3.3 中英对比：「对比」打开双向滚动同步，锚点 = 页码 + 页内比例
+
+function transStatus(msg) { transStatusEl.textContent = msg; }
+
+/** 极简 Markdown → HTML：够用就好（标题/列表/代码/粗斜体/引用），先转义防注入。 */
+function mdToHtml(md) {
+  const esc = escapeHtml(String(md || ''));
+  const fences = [];
+  let text = esc.replace(/```[a-zA-Z0-9]*\n([\s\S]*?)```/g, (_, code) => {
+    fences.push(`<pre><code>${code.replace(/\n$/, '')}</code></pre>`);
+    return `\u0000F${fences.length - 1}\u0000`;
+  });
+
+  const inline = (s) => s
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+  // 图片：![alt](url)。译文里的图是模型写的「![图1：xxx]()」，url 为空时
+  // 按 alt 里的图号去 structures.json 的 number 字段上找，再指到裁图接口；
+  // 找不到就整行丢掉，绝不留一个空 src 的破图。
+  const resolveFigure = (alt, url) => {
+    if (url && !/^\s*$/.test(url)) return url;
+    const m = /图\s*(\d+)|Fig(?:ure)?\.?\s*(\d+)/i.exec(alt || '');
+    const no = m ? Number(m[1] || m[2]) : 0;
+    const list = (state.paperMeta && state.paperMeta.figures) || [];
+    if (!no || !list.length) return '';
+    // number 是论文里的图号（"1"、"2"…），index 才是图接口要的顺序号
+    let hit = list.find(f => Number(f.number) === no);
+    if (!hit && no - 1 < list.length) hit = list[no - 1];
+    if (!Number.isInteger(hit?.index)) return '';
+    return `/paper/${encodeURIComponent(state.paperName || PAPER)}/figure/${hit.index}`;
+  };
+
+  const out = [];
+  let list = null;
+  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) { closeList(); continue; }
+    const fm = /^\$\$([\s\S]+?)\$\$$/.exec(line);
+    if (fm) {
+      closeList();
+      out.push(`<div class="txformula" data-formula="${fm[1]}" role="button" tabindex="0">${fm[1]}</div>`);
+      continue;
+    }
+    // 整行是一张图：![alt](url) 或 ![alt]()
+    const img = /^!\[([^\]]*)\]\(([^)]*)\)\s*$/.exec(line);
+    if (img) {
+      closeList();
+      const src = resolveFigure(img[1], img[2]);
+      if (src) {
+        out.push(`<figure class="tfig"><img loading="lazy" src="${src}" alt="${escapeHtml(img[1])}">` +
+          `<figcaption>${escapeHtml(img[1])}</figcaption></figure>`);
+      }
+      continue;
+    }
+    const h = /^(#{1,4})\s+(.*)$/.exec(line);
+    if (h) { closeList(); const n = Math.min(3, h[1].length); out.push(`<h${n}>${inline(h[2])}</h${n}>`); continue; }
+    const ul = /^[-*]\s+(.*)$/.exec(line);
+    if (ul) { if (list !== 'ul') { closeList(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(ul[1])}</li>`); continue; }
+    const ol = /^\d+[.)]\s+(.*)$/.exec(line);
+    if (ol) { if (list !== 'ol') { closeList(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(ol[1])}</li>`); continue; }
+    const bq = /^&gt;\s?(.*)$/.exec(line);
+    if (bq) { closeList(); out.push(`<blockquote>${inline(bq[1])}</blockquote>`); continue; }
+    closeList();
+    out.push(`<p>${inline(line)}</p>`);
+  }
+  closeList();
+  return out.join('\n').replace(/\u0000F(\d+)\u0000/g, (_, i) => fences[Number(i)]);
+}
+
+function r13InvalidateAlign(pageNo) {
+  if (!state.trans || !state.trans.align) return;
+  if (pageNo) state.trans.align.delete(pageNo); else state.trans.align.clear();
+}
+
+function r13MarkTransParagraphs(html) {
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  let idx = 0;
+  box.querySelectorAll('p, li, h1, h2, h3').forEach(el => {
+    if (el.closest('pre, .txformula')) return;
+    el.dataset.tp = String(idx++);
+  });
+  return box.innerHTML;
+}
+
+function r13SourceParagraphs(pageNo) {
+  const holder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`);
+  const layer = holder && holder.querySelector('.textLayer');
+  if (!holder || !layer || holder.dataset.ready !== '1') return [];
+  const spans = [...layer.querySelectorAll(':scope > span')].filter(s => (s.textContent || '').trim());
+  if (!spans.length) return [];
+  const hr = holder.getBoundingClientRect();
+  const lines = [];
+  for (const span of spans) {
+    const r = span.getBoundingClientRect();
+    if (r.height <= 0 || r.width <= 0) continue;
+    const top = r.top - hr.top, bottom = r.bottom - hr.top, left = r.left - hr.left, right = r.right - hr.left;
+    const text = (span.textContent || '').trim();
+    const mid = (top + bottom) / 2;
+    const last = lines[lines.length - 1];
+    if (last && Math.abs(last.mid - mid) <= Math.max(last.height, r.height) * 0.55) {
+      last.spans.push(span); last.bottom = Math.max(last.bottom, bottom); last.right = Math.max(last.right, right); last.text += ' ' + text;
+    } else {
+      lines.push({ top, bottom, left, right, mid, height: r.height, spans: [span], text });
+    }
+  }
+  if (!lines.length) return [];
+  const hs = lines.map(l => l.height).sort((a, b) => a - b);
+  const typical = hs[Math.floor(hs.length / 2)] || 12;
+  const paras = [];
+  let cur = null;
+  for (const line of lines) {
+    const gap = cur ? line.top - cur.bottom : 0;
+    const jump = cur && Math.abs(line.left - cur.left) > typical * 1.9;
+    if (!cur || gap > typical * 0.9 || jump) {
+      cur = { top: line.top, bottom: line.bottom, left: line.left, spans: [...line.spans], text: line.text };
+      paras.push(cur);
+    } else {
+      cur.bottom = line.bottom; cur.spans.push(...line.spans); cur.text += ' ' + line.text;
+    }
+  }
+  return paras.filter(p => p.text.trim().length >= 8).map((p, i) => ({ ...p, index: i }));
+}
+
+function r13AlignMap(pageNo) {
+  const holder=pagesEl.querySelector('.page[data-page="'+pageNo+'"]');
+  const anchors=state.trans.meta.get(pageNo)?.preservation?.anchors;
+  const tps=[...transBodyEl.querySelectorAll('.tpage[data-page="'+pageNo+'"] [data-anchor21]')];
+  if(!holder || !anchors?.length || anchors.length!==tps.length)return null;
+  const hr=holder.getBoundingClientRect();
+  if(!hr.height)return null;
+  const cached=state.trans.align.get(pageNo);
+  if(cached?.holder===holder && cached.h===hr.height && cached.tps[0]===tps[0] && cached.ready===holder.dataset.ready)return cached;
+  const spans=[...holder.querySelectorAll('.textLayer > span')].map(span=>({span,r:span.getBoundingClientRect()}));
+  const src=anchors.map(({box:[x,y,u,v]},index)=>{
+    const top=y*hr.height,bottom=v*hr.height;
+    return {index,top,bottom,spans:spans.filter(({r})=>{
+      const mid=(r.top+r.bottom)/2-hr.top,left=(r.left+r.right)/2-hr.left;
+      return mid>=top-2&&mid<=bottom+2&&left>=x*hr.width-2&&left<=u*hr.width+2;
+    }).map(a=>a.span)};
+  });
+  const result={src,tps,map:src.map(s=>s.index),holder,h:hr.height,ready:holder.dataset.ready};
+  state.trans.align.set(pageNo,result);
+  return result;
+}
+function anchoredHTML21(page){
+ const a=state.trans.meta.get(page)?.preservation?.anchors;
+ if(!a?.length)return mdToHtml(state.trans.pages.get(page)||'');
+ return a.map((r,i)=>'<div data-anchor21="'+i+'" data-tp="'+i+'">'+mdToHtml(r.text)+'</div>').join('');
+}
+function r13ClearAlignHit() {
+  transBodyEl.querySelectorAll('.align-hit').forEach(el => el.classList.remove('align-hit'));
+  pagesEl.querySelectorAll('.textLayer span.r13ParaHit').forEach(el => el.classList.remove('r13ParaHit'));
+}
+
+function r13ApplyAlignHit(transEl, srcPara) {
+  r13ClearAlignHit();
+  if (transEl) transEl.classList.add('align-hit');
+  if (srcPara) srcPara.spans.forEach(s => s.classList.add('r13ParaHit'));
+}
+
+function r13ScrollToTransElement(el) {
+  if (!el) return false;
+  const br = transBodyEl.getBoundingClientRect();
+  const er = el.getBoundingClientRect();
+  const target = Math.max(0, transBodyEl.scrollTop + (er.top - br.top) - 16);
+  syncProgramScroll('trans', transBodyEl, target);
+  return true;
+}
+
+function r13ScrollViewerToBox(page, top) {
+  const holder = pagesEl.querySelector(`.page[data-page="${page}"]`);
+  if (!holder) return false;
+  const vr = viewerEl.getBoundingClientRect();
+  const hr = holder.getBoundingClientRect();
+  const target = Math.max(0, viewerEl.scrollTop + (hr.top - vr.top) + top - viewerEl.clientHeight * 0.25);
+  syncProgramScroll('viewer', viewerEl, target);
+  return true;
+}
+
+/** 流式重排前记录译文栏当前锚点：锚在 tpage 内则记页码+栏内偏移，否则保留原 scrollTop。 */
+function captureTransScrollAnchor() {
+  const sections = [...transBodyEl.querySelectorAll('.tpage')];
+  if (!sections.length) return null;
+  const br = transBodyEl.getBoundingClientRect();
+  // New pages may arrive below the viewport. Keep the visible paragraph in place.
+  const probe = br.top + 12;
+  const rawTop = transBodyEl.scrollTop;
+  for (let i = 0; i < sections.length; i += 1) {
+    const sec = sections[i];
+    const r = sec.getBoundingClientRect();
+    if (r.bottom <= br.top) continue;
+    const page = Number(sec.dataset.page);
+    if (r.top <= probe && r.bottom > probe) {
+      return { kind: 'page', page, offset: probe - r.top, rawTop };
+    }
+    if (r.top > probe) {
+      if (r.top <= br.top + 32) return { kind: 'page', page, offset: 0, rawTop };
+      break;
+    }
+    // 视口顶只剩上一页末尾，或已滚到页间空隙：优先贴住下一页顶部，否则锚住上一页底部。
+    const nextSec = sections[i + 1];
+    if (nextSec) {
+      const nr = nextSec.getBoundingClientRect();
+      if (nr.top <= br.top + 32) {
+        return { kind: 'page', page: Number(nextSec.dataset.page), offset: 0, rawTop };
+      }
+    }
+    return { kind: 'page', page, offset: r.height, rawTop };
+  }
+  return { kind: 'raw', top: rawTop };
+}
+
+/** innerHTML 重排后恢复译文栏锚点；走程序滚动通道避免把重排误判成用户滚动。 */
+function restoreTransScrollAnchor(anchor) {
+  if (!anchor) return;
+  if (anchor.kind === 'bottom') {
+    syncProgramScroll('trans', transBodyEl, Math.max(0, transBodyEl.scrollHeight - transBodyEl.clientHeight));
+    return;
+  }
+  if (anchor.kind === 'raw') {
+    syncProgramScroll('trans', transBodyEl, anchor.top);
+    return;
+  }
+  let sec = null;
+  for (const el of transBodyEl.querySelectorAll('.tpage')) {
+    if (Number(el.dataset.page) === anchor.page) { sec = el; break; }
+  }
+  if (!sec) {
+    syncProgramScroll('trans', transBodyEl, anchor.rawTop || 0);
+    return;
+  }
+  const br = transBodyEl.getBoundingClientRect();
+  const sr = sec.getBoundingClientRect();
+  const offset = clamp(anchor.offset, 0, Math.max(0, sr.height));
+  const target = Math.max(0, transBodyEl.scrollTop + (sr.top + offset) - (br.top + 12));
+  syncProgramScroll('trans', transBodyEl, target);
+}
+
+/** 译文栏底部页码：标明这一屏译文对应原文第几页。 */
+function updateTransFoot() {
+  if (!transFootEl) return;
+  const page = state.trans.shownPage || state.currentPage || 1;
+  const total = state.numPages || 0;
+  transFootEl.textContent = total ? `第 ${page} 页 / 共 ${total} 页` : `第 ${page} 页`;
+}
+
+function renderTrans() {
+  const anchor = captureTransScrollAnchor();
+  const first = !transBodyEl.querySelector('.tpage');
+  state.trans.shownPage = state.currentPage || 1;
+  r13InvalidateAlign();
+  const parts = [];
+  if (state.trans.selHtml) parts.push(state.trans.selHtml);
+  for (const p of [...state.trans.pages.keys()].sort((a, b) => a - b)) {
+    const meta = state.trans.meta.get(p) || {};
+    const badge = meta.fallback ? '<div class="r13-fallback-badge">保留项校验未通过，已回退原文；可稍后重试</div>' : '';
+    parts.push(`<section class="tpage" data-page="${p}"><div class="tno">P${p}</div>${badge}` +
+      `${anchoredHTML21(p)}</section>`);
+  }
+  if (!parts.length) {
+    parts.push('<div class="tempty">点「本页」翻译当前页，点「全文」翻译整篇（默认跳过参考文献）；' +
+      '也可以选中正文里的一段话，点浮出的「译」只翻那一段。</div>');
+  }
+  transBodyEl.innerHTML = parts.join('');
+  if (anchor) restoreTransScrollAnchor(anchor);
+  updateTransFoot();
+  if (first && state.trans.open && state.trans.pages.size && !state.trans.syncDisabled) {
+    state.trans.sync = true;
+    transSyncBtnEl.classList.add('on');
+    scheduleSyncFrom('viewer');
+  }
+}
+
+function transFollowPage() {
+  if (state.trans.open && !state.trans.sync && state.trans.pages.size) return;
+  state.trans.shownPage = state.currentPage || 1;
+  updateTransFoot();
+}
+
+function openTrans() {
+  state.trans.open = true;
+  transPaneEl.classList.add('open');
+  transToggleEl.classList.add('on');
+  // 赛题 1.3.3.3 要求的中英对比就是"拉开译文栏，拖一侧另一侧跟着走"。
+  // 所以面板一打开就默认开联动（有译文时），不用再点一次「对比」。
+  if (!state.trans.syncDisabled && state.trans.pages.size) {
+    state.trans.sync = true;
+    transSyncBtnEl.classList.add('on');
+  }
+  renderTrans();
+  relayoutKeepingPage();
+  if (state.trans.sync) scheduleSyncFrom("viewer");
+}
+
+function closeTrans() {
+  state.trans.open = false;
+  transPaneEl.classList.remove('open');
+  transToggleEl.classList.remove('on');
+  relayoutKeepingPage();
+}
+
+/** 译文栏开关会改变正文可用宽度：重排后要回到原来的页，别把人甩到第 1 页。 */
+function relayoutKeepingPage() {
+  if (!state.pdf || !state.dims.length) return;
+  relayout();
+}
+
+async function loadCachedTranslation() {
+  const paper = state.paperName;
+  const active = state.trans.pages;
+  if (!paper) return;
+  try {
+    const r = await fetch(`/paper/${encodeURIComponent(state.paperName)}/translation`);
+    if (!r.ok) return;
+    const data = await r.json();
+    if (paper !== state.paperName || active !== state.trans.pages) return;
+    const pages = data.pages || {};
+    for (const [key, value] of Object.entries(pages)) {
+      const page = Number(key);
+      if (active.has(page) || !value?.markdown) continue;
+      state.trans.pages.set(page, value.markdown);
+      state.trans.meta.set(page, {
+        fallback: !!(value && value.fallback),
+        preservation: (value && value.preservation) || null,
+        warning: (value && value.warning) || '',
+      });
+    }
+    r13InvalidateAlign();
+    renderTrans();
+    const n = state.trans.pages.size;
+    if (!state.trans.running) transStatus(n ? `已译 ${n} 页` : '未翻译');
+  } catch (e) { /* 缓存读不到就当没翻过，不影响阅读 */ }
+}
+
+function r13SyncTransButtons() {
+  transStopBtnEl.hidden = !state.trans.running;
+  transResumeBtnEl.hidden = state.trans.running || !state.trans.pending.length;
+  transRetryBtnEl.hidden = state.trans.running || !state.trans.failed.length;
+}
+
+function stopTranslate(paused = false) {
+  if (state.trans.source) { state.trans.source.close(); state.trans.source = null; }
+  state.trans.running = false;
+  transStopBtnEl.hidden = true;
+  if (paused) transStatus('已暂停 · 可点继续');
+  r13SyncTransButtons();
+}
+
+function r13AllPagesCurrentFirst() {
+  const total = state.numPages || 0;
+  if (!total) return 'all';
+  const limit = state.refPage && state.refPage > 1 ? Math.min(total, state.refPage - 1) : total;
+  const cur = clamp(state.currentPage || 1, 1, Math.max(1, limit));
+  const seq = [cur];
+  for (let i = 1; i <= limit; i++) if (i !== cur) seq.push(i);
+  return seq.join(',');
+}
+
+/** pages 传 'all' 或 '3' 或 '3,4,5'（1 基）；mode 支持 new / resume / retry。 */
+function startTranslate(pages, mode = 'new') {
+  if (!state.paperName) return;
+  if (state.trans.running) { toast('正在翻译，先停止或等它翻完'); return; }
+  if (pages === 'all') pages = r13AllPagesCurrentFirst();
+  openTrans();
+  if (mode === 'retry') {
+    const retry = [...new Set(state.trans.failed)];
+    if (!retry.length) { toast('没有需要重试的页'); return; }
+    pages = retry.join(',');
+    state.trans.pending = [...new Set([...state.trans.pending,...retry])];
+    state.trans.failed = [];
+  } else if (mode === 'resume') {
+    if (!state.trans.pending.length) { toast('没有待继续的页'); return; }
+    pages = state.trans.pending.join(',');
+  } else {
+    state.trans.failed = [];
+    state.trans.pending = String(pages).split(',').map(x => Number(x.trim())).filter(n => Number.isInteger(n) && n > 0);
+  }
+  state.trans.running = true;
+  r13SyncTransButtons();
+  transStatus('准备中…');
+
+  const apiBase = location.pathname.includes('/v3/ui/') ? '/v3' : '';
+  const url = apiBase + `/paper/${encodeURIComponent(state.paperName)}/translate?pages=${encodeURIComponent(pages)}`;
+  const es = new EventSource(url);
+  state.trans.source = es;
+  const dropPending = (page) => { state.trans.pending = state.trans.pending.filter(p => p !== page); };
+
+  es.onmessage = (ev) => {
+    if (state.trans.source !== es) return;
+    let data = null;
+    try { data = JSON.parse(ev.data); } catch (e) { return; }
+    if (data.type === 'page') {
+      const page = Number(data.page);
+      state.trans.pages.set(page, data.markdown || '');
+      state.trans.meta.set(page, { fallback: !!data.fallback, preservation: data.preservation || null, warning: data.warning || '' });
+      if (data.fallback || data.warning) {
+        state.trans.fallbackPages.add(page);
+        if (!state.trans.failed.includes(page)) state.trans.failed.push(page);
+      } else {
+        state.trans.fallbackPages.delete(page);
+        state.trans.failed = state.trans.failed.filter(p => p !== page);
+      }
+      dropPending(page);
+      renderTrans();
+      if (page === state.currentPage && state.trans.sync && !data.cached) scheduleSyncFrom('viewer');
+      const tag = data.cached ? '（缓存）' : '';
+      const extra = data.fallback ? ' · 保留项校验回退' : '';
+      transStatus(`第 ${page} 页${tag}${extra} · ${data.done}/${data.total}`);
+      r13SyncTransButtons();
+    } else if (data.type === 'done') {
+      if (state.trans.pending.length) {
+        stopTranslate(true);
+        transStatus('剩余 ' + state.trans.pending.length + ' 页 · 可继续');
+        return;
+      }
+      if (Array.isArray(data.fallback_pages)) data.fallback_pages.forEach(p => {
+        const page = Number(p);
+        if (!state.trans.failed.includes(page)) state.trans.failed.push(page);
+      });
+      stopTranslate(false);
+      const n = state.trans.pages.size - state.trans.fallbackPages.size;
+      transStatus(state.trans.failed.length ? `已译 ${n} 页 · ${state.trans.failed.length} 页可重试` : (n ? `已译 ${n} 页` : '未翻译'));
+      if (!n && !state.trans.failed.length) toast('没有可翻译的页');
+    } else if (data.type === 'error') {
+      if (data.page) {
+        const page = Number(data.page);
+        dropPending(page);
+        if (!state.trans.failed.includes(page)) state.trans.failed.push(page);
+        transStatus('第 ' + page + ' 页失败 · 可重试');
+        if (data.message) toast(data.message);
+      } else {
+        toast(data.message || '翻译失败');
+      }
+      r13SyncTransButtons();
+    }
+  };
+  es.onerror = () => {
+    if (state.trans.source !== es || !state.trans.running) return;
+    const paused = state.trans.pending.length > 0;
+    stopTranslate(paused);
+    if (!paused) {
+      transStatus('翻译中断');
+      toast('翻译连接中断（可再点一次，已翻的页有缓存）');
+    }
+  };
+}
+
+// 图表/公式局部放大与衡枢上下文追问
+let r13ZoomEl = null;
+function r13EnsureZoom() {
+  if (r13ZoomEl) return r13ZoomEl;
+  r13ZoomEl = document.createElement('div');
+  r13ZoomEl.id = 'r13MediaZoom';
+  r13ZoomEl.addEventListener('click', ev => { if (ev.target === r13ZoomEl) r13CloseZoom(); });
+  document.body.appendChild(r13ZoomEl);
+  return r13ZoomEl;
+}
+function r13CloseZoom() { if (r13ZoomEl) { r13ZoomEl.classList.remove('open'); r13ZoomEl.innerHTML = ''; } }
+function r13OpenZoom(opts) {
+  const box = r13EnsureZoom();
+  const page = Number(opts.page) || state.currentPage;
+  const caption = opts.caption || '';
+  const media = opts.kind === 'figure'
+    ? `<img src="${escapeHtml(opts.src || '')}" alt="${escapeHtml(caption)}">`
+    : `<div class="r13zoom-formula">${escapeHtml(opts.text || '')}</div>`;
+  box.innerHTML = `<div class="r13zoom-box" role="dialog" aria-label="局部放大">${media}<div class="r13zoom-actions">` +
+    `<button type="button" class="icon-btn" id="r13ZoomToggle">放大</button>` +
+    `<button type="button" class="icon-btn" id="r13AskCtx">带上下文追问</button>` +
+    `<button type="button" class="icon-btn" id="r13ZoomClose">关闭</button></div>` +
+    (caption ? `<div class="tempty" style="margin-top:8px">${escapeHtml(caption)}</div>` : '') + `</div>`;
+  box.classList.add('open');
+  const mediaEl = box.querySelector('img, .r13zoom-formula');
+  if (mediaEl) mediaEl.addEventListener('click', () => mediaEl.classList.toggle('zoomed'));
+  const toggle = box.querySelector('#r13ZoomToggle');
+  if (toggle) toggle.onclick = () => {
+    if (mediaEl) mediaEl.classList.toggle('zoomed');
+    toggle.textContent = mediaEl && mediaEl.classList.contains('zoomed') ? '还原' : '放大';
+  };
+  const ask = box.querySelector('#r13AskCtx');
+  if (ask) ask.onclick = () => {
+    const ctx = { paper_id: state.paperName, page, label: `第 ${page} 页 · ${opts.kind === 'figure' ? '图表' : '公式'}局部放大`, selection_text: (opts.selectionText || caption || '').slice(0, 4000) };
+    const question = opts.kind === 'figure'
+      ? '请依据原文解释这个图表的关键信息，并标明原文依据。'
+      : '请依据原文解释这个公式的含义与符号，并标明原文依据。';
+    if (window.R12 && typeof window.R12.ask === 'function') { window.R12.ask(ctx, question); r13CloseZoom(); }
+    else toast('衡枢尚未加载');
+  };
+  const close = box.querySelector('#r13ZoomClose');
+  if (close) close.onclick = r13CloseZoom;
+}
+transBodyEl.addEventListener('click', ev => {
+  const fig = ev.target.closest('.tfig');
+  if (fig && ev.target.closest('img')) {
+    const img = fig.querySelector('img'), cap = fig.querySelector('figcaption'), sec = fig.closest('.tpage');
+    r13OpenZoom({ kind: 'figure', src: img ? img.src : '', caption: cap ? cap.textContent : '', page: sec ? sec.dataset.page : state.currentPage });
+    return;
+  }
+  const fm = ev.target.closest('.txformula');
+  if (fm) {
+    const sec = fm.closest('.tpage');
+    r13OpenZoom({ kind: 'formula', text: fm.textContent || '', caption: fm.textContent || '', selectionText: fm.textContent || '', page: sec ? sec.dataset.page : state.currentPage });
+  }
+});
+
+// 划词翻译：选中正文后原位浮译；点击「译」不折叠选区、不打开译文侧栏。
+let selRange = null;
+let selPoint = { clientX: 0, clientY: 0 };
+function selectedText() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+  const range = sel.getRangeAt(0);
+  if (!viewerEl.contains(range.commonAncestorContainer)) return '';
+  return sel.toString().replace(/\s+/g, ' ').trim();
+}
+
+function restoreSelection() {
+  if (!selRange) return;
+  try {
+    if (!selRange.startContainer || !selRange.startContainer.isConnected) return;
+    const sel = window.getSelection();
+    if (!sel) return;
+    if (!sel.rangeCount || sel.isCollapsed) {
+      sel.removeAllRanges();
+      sel.addRange(selRange.cloneRange());
+    }
+  } catch (_) { /* 选区对应的节点已被重渲染时安全忽略 */ }
+}
+
+function showSelectionCard(html, text, point) {
+  clearTimeout(hover.timer);
+  clearTimeout(hover.hideTimer);
+  hover.timer = null;
+  hover.hideTimer = null;
+  const tag = hoverCardEl.querySelector('.hc-tag');
+  if (tag) tag.textContent = '划词翻译';
+  hoverSrcEl.textContent = `选中原文 · ${text.length > 160 ? text.slice(0, 160) + '…' : text}`;
+  hoverOutEl.innerHTML = html;
+  hoverCardEl.hidden = false;
+  placeHoverCard(point.clientX, point.clientY);
+}
+
+document.addEventListener('mouseup', (ev) => {
+  if (selBtnEl.contains(ev.target)) return; // 点浮钮的 mouseup 不能提前收起浮钮
+  if (!viewerEl.contains(ev.target)) { selBtnEl.hidden = true; selRange = null; return; }
+  const text = selectedText();
+  if (text.length < 4) { selBtnEl.hidden = true; selRange = null; return; }
+  const sel = window.getSelection();
+  selRange = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+  selPoint = { clientX: ev.clientX, clientY: ev.clientY };
+  selBtnEl.dataset.text = text.slice(0, 6000);
+  selBtnEl.style.left = `${clamp(ev.clientX - 10, 8, window.innerWidth - 56)}px`;
+  selBtnEl.style.top = `${clamp(ev.clientY + 14, 60, window.innerHeight - 44)}px`;
+  selBtnEl.hidden = false;
+});
+
+// mousedown 先 preventDefault：浏览器不会因按钮获得焦点而清空页面选区。
+selBtnEl.addEventListener('mousedown', (ev) => ev.preventDefault());
+
+selBtnEl.addEventListener('click', async () => {
+  const text = selBtnEl.dataset.text || '';
+  selBtnEl.hidden = true;
+  if (!text) return;
+  const range = selRange ? selRange.cloneRange() : null;
+  const point = { ...selPoint };
+  const token = `selection:${++hover.seq}`;
+  hover.current = token;
+  hover.pinned = false;
+  hoverPinEl.classList.remove('on');
+  hoverPinEl.textContent = '钉住';
+  showSelectionCard('<span class="tempty">翻译中…</span>', text, point);
+  try {
+    const md = await translateHoverSentence(text);
+    if (hover.current !== token) return;
+    showSelectionCard(mdToHtml(md), text, point);
+  } catch (e) {
+    if (hover.current !== token) return;
+    showSelectionCard(
+      `<span class="tempty">翻译失败：${escapeHtml(String((e && e.message) || e))}</span>`,
+      text,
+      point
+    );
+  } finally {
+    if (range && range.startContainer && range.startContainer.isConnected) {
+      selRange = range;
+      restoreSelection();
+    }
+  }
+});
+
+// ---------------- 悬停翻译（赛题 1.3.3.1「划词或者悬停」） ----------------
+// 划词是"选中→点译"，悬停是"鼠标停一下就出译文"，两条路都走 /translate/selection。
+// 设计要点：
+//   1. 句子边界用 pageTextIndex 的整页拼串算，而不是拿单个 span 当句子
+//      （pdf.js 的 text item 常常只有一两个词，整句要往左右扩）；
+//   2. 450ms 才触发请求，横扫页面时不会每滑过一个词就打一次接口；
+//   3. 同一句译过就缓存，来回移动不重复花钱；
+//   4. 默认关闭（顶栏「悬」），否则会干扰引用点击和正常阅读。
+// 说明：HOVER_* 常量与 hover 状态对象定义在文件上方的元素引用区（避免暂时性死区）。
+
+/**
+ * 把整页文本按 run 重建成「带空格的分行文本」，并逐字符记录精确的原始偏移映射。
+ *
+ * 为什么必须重建：pdf.js 的 text item 之间在 pageTextIndex().text 里是**直接拼接、没有分隔符**的，
+ * 整页会变成 "scholarly works.Attention Is All You NeedAshish Vaswani∗Google Brain"... 这样一条长串。
+ * 在原始串上找 ". " 句号几乎找不到，句子会被吞成整页。重建后每个 item 之间补空格，
+ * 句子边界才能正确定位。
+ *
+ * @returns {{text: string, map: number[][]}} map[i] = [原始起, 原始止)；合成空格为 [p, p)
+ */
+function hoverText(idx) {
+  if (idx.__hoverText) return idx.__hoverText;
+  const runs = (idx.runs || []).slice().sort((a, b) => a.s - b.s);
+  let text = '';
+  const map = [];
+  const pushRange = (str, base) => {
+    for (let k = 0; k < str.length; k += 1) {
+      text += str[k];
+      map.push([base + k, base + k + 1]);
+    }
+  };
+  let prevEnd = 0;
+  for (const run of runs) {
+    if (run.s > prevEnd) {
+      // runs 之间的空隙（pdf.js 未记录的字符），原样带上并逐字映射
+      pushRange(idx.text.slice(prevEnd, run.s), prevEnd);
+    }
+    const piece = idx.text.slice(run.s, run.e);
+    // 相邻两个 item 之间补空格，避免 "toreproduce"；合成空格不占用原文位置
+    if (text && piece && !/\s$/.test(text) && !/^\s/.test(piece)) {
+      text += ' ';
+      map.push([run.s, run.s]);
+    }
+    pushRange(piece, run.s);
+    prevEnd = run.e;
+  }
+  if (prevEnd < idx.text.length) {
+    pushRange(idx.text.slice(prevEnd), prevEnd);
+  }
+  const built = { text, map };
+  Object.defineProperty(idx, '__hoverText', { value: built, enumerable: false });
+  return built;
+}
+
+/** 在重建文本里，找出原始偏移 pos 落在哪个真实字符上（跳过零长度合成空格）。 */
+function rebuiltIndexOf(hx, pos) {
+  const map = hx.map || [];
+  if (!map.length || !Number.isFinite(pos)) return -1;
+  let lo = 0;
+  let hi = map.length - 1;
+  let ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [s0, s1] = map[mid];
+    if (s1 <= pos) { lo = mid + 1; continue; }
+    if (s0 > pos) { hi = mid - 1; continue; }
+    ans = mid;
+    hi = mid - 1;
+  }
+  if (ans >= 0) return ans;
+  // 容错：pos 落在原文两端之外时退回最近的真实字符
+  if (pos < 0) {
+    for (let i = 0; i < map.length; i += 1) if (map[i][1] > map[i][0]) return i;
+  } else {
+    for (let i = map.length - 1; i >= 0; i -= 1) if (map[i][1] > map[i][0]) return i;
+  }
+  return -1;
+}
+
+/** 把整页文本里 [s, e) 所在的句子扩到左右边界。返回 {text, s, e} 或 null。 */
+function sentenceAt(idx, s, e) {
+  const hx = hoverText(idx);
+  const text = hx.text;
+  if (!text) return null;
+
+  const at = rebuiltIndexOf(hx, s);
+  const lastChar = rebuiltIndexOf(hx, Number.isFinite(e) && e > s ? e - 1 : s);
+  const atEnd = Math.max(at, lastChar);
+  if (at < 0 || at >= text.length) return null;
+
+  // 左边界：往前找句末标记（重建后句号后面有空格，能正确命中）
+  const leftLimit = Math.max(0, at - HOVER_MAX_BACK);
+  let left = leftLimit;
+  let foundLeft = false;
+  for (let i = at - 1; i >= leftLimit; i -= 1) {
+    const ch = text[i];
+    if (ch === '.' || ch === '?' || ch === '!') {
+      const nx = text[i + 1];
+      if (nx === undefined || /\s/.test(nx)) { left = i + 1; foundLeft = true; break; }
+    }
+  }
+  // 没找到句末（标题、作者行这类短行），就从搜索上限处起——但不能把整页并进来
+  if (!foundLeft) left = leftLimit;
+
+  // 右边界：从选区最后一个真实字符开始扫，避免终止符恰在选区末尾时漏掉
+  const rightLimit = Math.min(text.length, atEnd + HOVER_MAX_FWD);
+  let right = rightLimit;
+  for (let i = atEnd; i < rightLimit; i += 1) {
+    const ch = text[i];
+    if (ch === '.' || ch === '?' || ch === '!') {
+      const nx = text[i + 1];
+      if (nx === undefined || /\s/.test(nx)) { right = i + 1; break; }
+    }
+  }
+
+  const out = text.slice(left, right).replace(/\s+/g, ' ').trim();
+  if (!out) return null;
+  // 返回的 s/e 是重建文本下标，供高亮用
+  return { text: out, s: left, e: right };
+}
+
+/** 这个字符串值不值得译：要像一句英文，不能是页眉/编号/纯符号。 */
+function worthHovering(text) {
+  if (text.length < HOVER_MIN_CHARS) return false;
+  const letters = (text.match(/[A-Za-z]/g) || []).length;
+  if (letters < text.length * 0.4) return false;   // 中文/公式/数字堆不算
+  // 已经基本是中文的不用再译（悬停翻的是英文）
+  const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  if (cjk > letters * 0.3) return false;
+  return true;
+}
+
+function hideHoverCard() {
+  if (hover.pinned) return;      // 钉住的卡片不跟着鼠标消失
+  hoverCardEl.hidden = true;
+  clearHoverHit();
+}
+
+/**
+ * 延后收起：鼠标要从正文挪到卡片上时，中途会先离开 pages。
+ * 立即收会让卡片永远点不到（「钉住」按钮也点不了），所以给一小段宽限。
+ */
+function scheduleHideHoverCard() {
+  if (hover.pinned) return;
+  clearTimeout(hover.hideTimer);
+  hover.hideTimer = setTimeout(() => {
+    // 鼠标此刻若已经在卡片里，就不收
+    if (hoverCardEl.matches(':hover')) return;
+    hoverCardEl.hidden = true;
+    clearHoverHit();
+  }, 220);
+}
+
+function clearHoverHit() {
+  pagesEl.querySelectorAll('span.hover-hit').forEach(el => el.classList.remove('hover-hit'));
+}
+
+/** 卡片摆位：优先放鼠标右下方，放不下就翻到上方/左边。 */
+function placeHoverCard(x, y) {
+  const pad = 12;
+  const r = hoverCardEl.getBoundingClientRect();
+  const w = r.width || 420;
+  const h = r.height || 200;
+  let left = x + 14;
+  if (left + w + pad > window.innerWidth) left = Math.max(pad, x - w - 14);
+  let top = y + 18;
+  if (top + h + pad > window.innerHeight) top = Math.max(pad, y - h - 14);
+  hoverCardEl.style.left = `${left}px`;
+  hoverCardEl.style.top = `${top}px`;
+}
+
+/** 真正去要译文：带缓存 + 在途序号防串。 */
+async function translateHoverSentence(text) {
+  if (hover.cache.has(text)) return hover.cache.get(text);
+  const mySeq = ++hover.seq;
+  const r = await fetch('/translate/selection', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Workspace': (window.hjLogin && window.hjLogin.session) || '' },
+    body: JSON.stringify({ text }),
+  });
+  if (!r.ok) {
+    const detail = await r.json().catch(() => ({}));
+    // 失败不写缓存，鼠标再停一次可以重试
+    throw new Error(detail.detail || `HTTP ${r.status}`);
+  }
+  const data = await r.json();
+  const md = data.markdown || '';
+  // 只有最新一次请求的结果才写缓存，避免慢的旧请求盖掉新的
+  if (mySeq === hover.seq) hover.cache.set(text, md);
+  return md;
+}
+
+/** 悬停主流程：拿到句子 → 开卡片 → 要译文。 */
+async function hoverAt(span, ev) {
+  const pageEl = span.closest('.page');
+  if (!pageEl) return;
+  const pageNo = Number(pageEl.dataset.page);
+  const s = Number(span.dataset.s);
+  const e = Number(span.dataset.se);
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return;
+
+  let idx;
+  try {
+    idx = await pageTextIndex(pageNo);
+  } catch { return; }
+
+  const sent = sentenceAt(idx, s, e);
+  if (!sent) return;
+  const text = sent.text.slice(0, HOVER_MAX_CHARS);
+  if (!worthHovering(text)) return;
+
+  // 换句子才重开卡片；同一句反复移动不闪
+  if (hover.current !== text) {
+    hover.current = text;
+    hover.pinned = false;
+    hoverPinEl.classList.remove('on');
+    hoverPinEl.textContent = '钉住';
+    hoverSrcEl.textContent = `第 ${pageNo} 页 · ${text}`;
+    hoverOutEl.innerHTML = '<span class="tempty">翻译中…</span>';
+    const tag = hoverCardEl.querySelector('.hc-tag');
+    if (tag) tag.textContent = '悬停翻译';
+  }
+  hoverCardEl.hidden = false;
+  placeHoverCard(ev.clientX, ev.clientY);
+
+  clearHoverHit();
+  span.classList.add('hover-hit');
+
+  try {
+    const md = await translateHoverSentence(text);
+    if (hover.current !== text) return;      // 已经换成别的句子了
+    hoverOutEl.innerHTML = mdToHtml(md);
+    placeHoverCard(ev.clientX, ev.clientY);
+  } catch (err) {
+    if (hover.current !== text) return;
+    hoverOutEl.innerHTML = `<span class="tempty">翻译失败：${escapeHtml(String((err && err.message) || err))}</span>`;
+  }
+}
+
+function setHoverMode(on) {
+  hover.on = !!on;
+  hoverToggleEl.classList.toggle('on', hover.on);
+  pagesEl.classList.toggle('hover-on', hover.on);
+  if (!hover.on) {
+    clearTimeout(hover.timer);
+    clearTimeout(hover.hideTimer);
+    hover.timer = null;
+    hover.hideTimer = null;
+    hover.current = '';
+    hover.pinned = false;
+    hoverCardEl.hidden = true;
+    clearHoverHit();
+  }
+}
+
+hoverToggleEl.addEventListener('click', () => {
+  setHoverMode(!hover.on);
+  toast(hover.on
+    ? '悬停翻译已开启：鼠标停在英文句子上自动出中文'
+    : '悬停翻译已关闭');
+});
+
+// 用 mouseover 而不是 mousemove：同一行内移动不重复触发，跨 span 才换
+pagesEl.addEventListener('mouseover', (ev) => {
+  if (!hover.on) return;
+  const target = ev.target && ev.target.closest ? ev.target : null;
+  const span = target && target.closest('.textLayer span');
+  // 离开文本或进入引用链接时，先取消尚未触发的旧定时器
+  if (!target || !span || target.closest('.cite, .cite-n, .cite-a, .ref-link')) {
+    clearTimeout(hover.timer);
+    hover.timer = null;
+    return;
+  }
+  clearTimeout(hover.timer);
+  const { clientX: x, clientY: y } = ev;
+  hover.timer = setTimeout(() => {
+    hover.timer = null;
+    hoverAt(span, { clientX: x, clientY: y });
+  }, HOVER_DELAY_MS);
+});
+
+// 鼠标离开正文区就收起（钉住的除外）。用宽限版，否则来不及把鼠标移到卡片上。
+pagesEl.addEventListener('mouseleave', () => {
+  clearTimeout(hover.timer);
+  scheduleHideHoverCard();
+});
+
+hoverCardEl.addEventListener('mouseenter', () => {
+  // 鼠标进了卡片：停掉待触发的计时和待收起的计时，允许用户点「钉住」
+  clearTimeout(hover.timer);
+  clearTimeout(hover.hideTimer);
+});
+hoverCardEl.addEventListener('mouseleave', () => hideHoverCard());
+
+hoverPinEl.addEventListener('click', () => {
+  hover.pinned = !hover.pinned;
+  hoverPinEl.classList.toggle('on', hover.pinned);
+  hoverPinEl.textContent = hover.pinned ? '已钉住' : '钉住';
+});
+
+hoverCloseEl.addEventListener('click', () => {
+  hover.pinned = false;
+  hoverPinEl.classList.remove('on');
+  hoverPinEl.textContent = '钉住';
+  hoverCardEl.hidden = true;
+  clearHoverHit();
+});
+
+// 中英对比：双向滚动同步。程序滚动记录目标位置并给短暂时间窗；
+// 时间窗内真正由用户触发的尾随滚动不丢弃，锁过期后再补一次同步。
+let syncLockedUntil = 0;
+let syncTick = null;
+let syncPendingSide = null;
+const syncProgram = { viewer: null, trans: null };
+
+function syncProgramScroll(side, el, top) {
+  if (!el) return;
+  const target = Math.max(0, top);
+  syncProgram[side] = { target };
+  syncLockedUntil = Date.now() + 220;
+  el.scrollTop = target;
+  const actual = Number(el.scrollTop);
+  if (Number.isFinite(actual)) syncProgram[side] = { target: actual };
+}
+
+function syncScrollIsProgrammatic(side, el) {
+  const p = syncProgram[side];
+  if (!p) return false;
+  const actual = Number(el.scrollTop);
+  if (Math.abs(actual - p.target) <= 0.5) return true;
+  syncProgram[side] = null;
+  return false;
+}
+
+function pageAtViewport() {
+  const vRect = viewerEl.getBoundingClientRect();
+  const anchorY = vRect.top + vRect.height * 0.25;
+  let best = null;
+  for (const el of pagesEl.querySelectorAll('.page')) {
+    const r = el.getBoundingClientRect();
+    if (anchorY >= r.top && anchorY < r.bottom) {
+      return { page: Number(el.dataset.page), frac: clamp((anchorY - r.top) / Math.max(1, r.height), 0, 1) };
+    }
+    if (r.bottom <= anchorY) best = { page: Number(el.dataset.page), frac: 1 };
+  }
+  return best;
+}
+
+function scrollTransTo(page, frac) {
+  const al = r13AlignMap(page);
+  const holder = pagesEl.querySelector(`.page[data-page="${page}"]`);
+  if (al && holder) {
+    const h = Math.max(1, holder.getBoundingClientRect().height);
+    const anchor = frac * h;
+    let si = 0;
+    for (let i = 0; i < al.src.length; i++) { if (al.src[i].top <= anchor) si = i; else break; }
+    const ti = al.map.indexOf(si);
+    if (ti >= 0) {
+      const tel = al.tps[ti];
+      const sp = al.src[si] || null;
+      r13ApplyAlignHit(tel, sp);
+      state.trans.alignMode = 'paragraph';
+      if (r13ScrollToTransElement(tel)) return;
+    }
+  }
+  state.trans.alignMode = 'page';
+  r13ClearAlignHit();
+  const secs = [...transBodyEl.querySelectorAll('.tpage')];
+  if (!secs.length) return;
+  const target = secs.find(s => Number(s.dataset.page) === page);
+  if (!target) {
+    transFootEl.textContent = '原文第 ' + page + ' 页暂无译文 · 点击「本页」翻译';
+    return;
+  }
+  const br = transBodyEl.getBoundingClientRect();
+  const sr = target.getBoundingClientRect();
+  const top = transBodyEl.scrollTop + (sr.top - br.top) + frac * sr.height - 12;
+  syncProgramScroll('trans', transBodyEl, top);
+}
+
+function transPageAtViewport() {
+  const br = transBodyEl.getBoundingClientRect();
+  const anchorY = br.top + 12;
+  let best = null;
+  for (const s of transBodyEl.querySelectorAll('.tpage')) {
+    const r = s.getBoundingClientRect();
+    if (anchorY >= r.top && anchorY < r.bottom) {
+      return { page: Number(s.dataset.page), frac: clamp((anchorY - r.top) / Math.max(1, r.height), 0, 1) };
+    }
+    if (r.bottom <= anchorY) best = { page: Number(s.dataset.page), frac: 1 };
+  }
+  return best;
+}
+
+function scrollViewerTo(page, frac) {
+  const al = r13AlignMap(page);
+  if (al) {
+    const idx = clamp(Math.floor(frac * al.src.length), 0, al.src.length - 1);
+    const ti = al.map.indexOf(idx);
+    if (ti >= 0) {
+      const src = al.src[idx];
+      r13ApplyAlignHit(al.tps[ti], src);
+      state.trans.alignMode = 'paragraph';
+      if (src && r13ScrollViewerToBox(page, src.top)) return;
+    }
+  }
+  state.trans.alignMode = 'page';
+  r13ClearAlignHit();
+  const el = pagesEl.querySelector(`.page[data-page="${page}"]`);
+  if (!el) return;
+  const vRect = viewerEl.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const top = viewerEl.scrollTop + (r.top - vRect.top) + frac * r.height - viewerEl.clientHeight * 0.25;
+  syncProgramScroll('viewer', viewerEl, top);
+}
+
+function r13TransParaAtViewport() {
+  const br = transBodyEl.getBoundingClientRect();
+  const anchorY = br.top + 20;
+  let best = null, bestDist = Infinity;
+  for (const sec of transBodyEl.querySelectorAll('.tpage')) {
+    const sr = sec.getBoundingClientRect();
+    if (anchorY < sr.top - 20 || anchorY > sr.bottom + 20) continue;
+    for (const el of sec.querySelectorAll('[data-tp]')) {
+      const r = el.getBoundingClientRect();
+      const dist = anchorY < r.top ? r.top - anchorY : (anchorY > r.bottom ? anchorY - r.bottom : 0);
+      if (dist < bestDist) { bestDist = dist; best = { page: Number(sec.dataset.page), el }; }
+    }
+    if (best) break;
+  }
+  return best;
+}
+
+function syncViewerToTrans() {
+  const at = pageAtViewport();
+  if (!at) return;
+  const al = r13AlignMap(at.page);
+  if (al) {
+    const holder = pagesEl.querySelector(`.page[data-page="${at.page}"]`);
+    const h = Math.max(1, holder ? holder.getBoundingClientRect().height : 1);
+    const y = at.frac * h;
+    let si = 0;
+    for (let i = 0; i < al.src.length; i++) { if (al.src[i].top <= y) si = i; else break; }
+    const ti = al.map.indexOf(si);
+    if (ti >= 0) {
+      r13ApplyAlignHit(al.tps[ti], al.src[si]);
+      state.trans.alignMode = 'paragraph';
+      if (r13ScrollToTransElement(al.tps[ti])) return;
+    }
+  }
+  state.trans.alignMode = 'page';
+  r13ClearAlignHit();
+  scrollTransTo(at.page, at.frac);
+}
+
+function syncTransToViewer() {
+  const para = r13TransParaAtViewport();
+  if (para) {
+    const al = r13AlignMap(para.page);
+    if (al) {
+      const ti = Number(para.el.dataset.tp);
+      const si = Number.isInteger(ti) && ti >= 0 && ti < al.map.length ? al.map[ti] : -1;
+      const src = si >= 0 ? al.src[si] : null;
+      if (src) {
+        r13ApplyAlignHit(para.el, src);
+        state.trans.alignMode = 'paragraph';
+        if (r13ScrollViewerToBox(para.page, src.top)) return;
+      }
+    }
+  }
+  const at = transPageAtViewport();
+  if (at) {
+    state.trans.alignMode = 'page';
+    r13ClearAlignHit();
+    scrollViewerTo(at.page, at.frac);
+  }
+}
+
+function scheduleSyncFrom(side) {
+  const wait = Math.max(60, syncLockedUntil - Date.now() + 16);
+  syncPendingSide = side;
+  clearTimeout(syncTick);
+  syncTick = setTimeout(() => {
+    syncTick = null;
+    const pending = syncPendingSide;
+    syncPendingSide = null;
+    if (!pending) return;
+    if (!state.trans.sync || !state.trans.open || !state.trans.pages.size) return;
+    if (Date.now() < syncLockedUntil) { scheduleSyncFrom(pending); return; }
+    if (pending === 'viewer') syncViewerToTrans();
+    else if (pending === 'trans') syncTransToViewer();
+  }, wait);
+}
+
+viewerEl.addEventListener('scroll', () => {
+  if (!state.trans.sync || !state.trans.open || !state.trans.pages.size) return;
+  if (syncScrollIsProgrammatic('viewer', viewerEl)) return;
+  scheduleSyncFrom('viewer');
+});
+
+transBodyEl.addEventListener('scroll', () => {
+  if (state.trans.open) {
+    const at = transPageAtViewport();
+    if (at) { state.trans.shownPage = at.page; updateTransFoot(); }
+  }
+  if (!state.trans.sync || !state.trans.open || !state.trans.pages.size) return;
+  if (syncScrollIsProgrammatic('trans', transBodyEl)) return;
+  scheduleSyncFrom('trans');
+});
+transToggleEl.addEventListener('click', () => {
+  if (state.trans.open) closeTrans(); else openTrans();
+});
+transCloseBtnEl.addEventListener('click', closeTrans);
+transPageBtnEl.addEventListener('click', () => startTranslate(String(state.currentPage), 'new'));
+transAllBtnEl.addEventListener('click', () => startTranslate(r13AllPagesCurrentFirst(), 'new'));
+transStopBtnEl.addEventListener('click', () => stopTranslate(true));
+transResumeBtnEl.addEventListener('click', () => startTranslate('', 'resume'));
+transRetryBtnEl.addEventListener('click', () => startTranslate('', 'retry'));
+transSyncBtnEl.addEventListener('click', () => {
+  state.trans.sync = !state.trans.sync;
+  state.trans.syncDisabled = !state.trans.sync;
+  if (state.trans.sync) scheduleSyncFrom('viewer');
+  transSyncBtnEl.classList.toggle('on', state.trans.sync);
+  if (state.trans.sync) {
+    if (!state.trans.pages.size) toast('还没有译文：先点「本页」或「全文」');
+    else toast('对比滚动已开：拖一侧，另一侧跟着走');
+  }
+});
+
+// ---------- 论文清单（没带 paper 参数时当"目录页"用） ----------
+async function showPaperPicker() {
+  titleEl.textContent = '论文阅读页';
+  subEl.textContent = '选一篇论文开始阅读';
+  overlayEl.hidden = true;
+  let items = [];
+  try {
+    const r = await PublicReader.catalogResponse();
+    if (r.ok) items = (await r.json()).papers || [];
+  } catch (e) { /* 下面统一提示 */ }
+
+  const box = document.createElement('div');
+  box.className = 'papers';
+  box.innerHTML = `<h2>论文库（${items.length} 篇）</h2>`;
+  items.forEach(it => {
+    const a = document.createElement('a');
+    a.href = pageUrl(it.filename, 1);
+    a.innerHTML = `<span>${escapeHtml(it.title || it.filename)}</span>` +
+      `<span class="pg">${it.pages ? it.pages + ' 页' : ''}</span>`;
+    box.appendChild(a);
+  });
+  pagesEl.innerHTML = '';
+  pagesEl.appendChild(box);
+}
+
+// ---------- 启动 ----------
+(async function boot() {
+  // 换论文下拉：和 paper picker 共用一个接口
+  try {
+    const r = await PublicReader.catalogResponse();
+    if (r.ok) {
+      const data = await r.json();
+      (data.papers || []).forEach(it => {
+        const o = document.createElement('option');
+        o.value = it.filename;
+        o.textContent = it.title || it.filename;
+        if (it.filename === PAPER) o.selected = true;
+        paperSelectEl.appendChild(o);library21.push(it);if(it.filename===PAPER){find21.value=it.title||it.filename;titleEl.textContent=find21.value}
+      });
+    }
+  } catch (e) { /* 下拉失败不影响主流程 */ }
+
+  if (!PAPER) { showPaperPicker(); return; }
+  // hl=1（证据卡片点过来）：证据句只用来画段落高亮，不塞搜索框——
+  // 逐字搜索和段落高亮会叠在一起，而且回译句常常搜不到，反而像"没定位上"。
+  if (START_HL) {
+    state.claim.text = START_QUERY;
+    state.claim.on = true;
+    state.claim.hits.clear();
+  }
+  if (START_HL || START_RECT.length === 4) {
+    state.claim.pendingScroll = true;
+    state.claim.userScrolled = false;
+    const markUserScrolled = () => {
+      state.claim.userScrolled = true;
+      state.claim.pendingScroll = false;
+    };
+    viewerEl.addEventListener('wheel', markUserScrolled, { once: true, passive: true });
+    viewerEl.addEventListener('pointerdown', markUserScrolled, { once: true });
+  }
+  await openPaper(PAPER, START_PAGE);
+  // 带 rect 进来的（服务端已经定位好出处）：矩形高亮由 renderPage → paintClaimPage 画，
+  // 这里只把命中块滚进视口。**不再跑逐字搜索**——回译出的英文往往不是论文原话，
+  // 搜了也是「没有找到」，反倒让用户以为没定位上。
+  if (START_HL) {
+    await scrollToClaim();
+  } else if (START_RECT.length === 4) {
+    await scrollToClaim();
+  } else if (START_QUERY) {
+    // 没算出处（定位失败或外部链接）时的兜底：拿英文句当搜索词整篇搜。
+    findInputEl.value = START_QUERY;
+    runFindNow();
+  }
+})();
+</script>
+<link rel="stylesheet" href="orb22-v2/orb22-v2.css">
+<link rel="stylesheet" href="d22-reader-ui.css">
+<script src="reader-workspace22.js"></script>
+<script src="orb21/vendor/three.global.min.js"></script>
+<script src="orb22-v2/orb22-v2-textures.js"></script>
+<script src="orb22-v2/orb22-v2-models.js"></script>
+<script src="orb22-v2/orb22-v2-fallback2d.js"></script>
+<script src="orb22-v2/hengjian-bronze-orb.js"></script>
+<script src="d22-reader-bookmarks.js"></script>
+<script src="d22-reader-api.js"></script>
+<script src="d22-reader-ui.js"></script>
+<link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="models.css"><link rel="stylesheet" href="theme.css"><script type="module" src="models.js"></script><script defer src="theme.js"></script><script src="reader-terminal-page.js"></script></body>
+</html>
+
+
+
