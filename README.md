@@ -48,21 +48,39 @@
 
 ## 本地启动
 
-使用 Python 3.11 或 3.12。Windows PowerShell 下可直接执行以下命令。已下载 ZIP 的读者可在解压后的项目根目录从创建虚拟环境开始。
+[下载 V3 ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-v3.zip)，完整解压后进入含 `run_demo.py` 的目录。使用 Python 3.11 或 3.12，在 Windows PowerShell 运行以下命令。
 
 ~~~powershell
-git clone --single-branch --branch hengjian-v3 https://github.com/alonely384-ui/campus-agent.git hengjian
-cd hengjian
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-New-Item -ItemType Directory -Path .\local-data -Force | Out-Null
-$env:HJ_STORAGE = (Resolve-Path .\local-data).Path
-$env:HJ_DATABASE = Join-Path $env:HJ_STORAGE 'auth.db'
-$env:HJ_ORIGIN = 'http://127.0.0.1:18985'
-.\.venv\Scripts\python.exe -c "from fastapi import FastAPI; import site_v3, uvicorn; root = FastAPI(); root.mount('/v3',site_v3.app); uvicorn.run(root,host='127.0.0.1',port=18985)"
+.\.venv\Scripts\python.exe run_demo.py
 ~~~
 
-打开 [本地工作台](http://127.0.0.1:18985/v3/)，选择游客体验。要测试注册流程，可在另一个终端使用同一个 `HJ_DATABASE` 运行 `python site_v3.py invite 1`，生成一次性邀请码。线上用户和历史记录由各自服务独立管理。
+在 macOS 或 Linux 使用以下命令。
+
+~~~bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python run_demo.py
+~~~
+
+浏览器打开 [本机工作台](http://127.0.0.1:18985/v3/)，点击 **游客体验**。结束时在终端按 Ctrl + C。
+
+### 第一次打开可以试什么
+
+1. 在首页「继续研究」里打开《Attention Is All You Need》。本地示例将目录名 `1706.03762.pdf` 关联到随包提供的 V7。进入阅读器后，点左侧「表」并选择 Table 2，核对第 8 页的英译德成绩。
+2. 在文献库中搜索 `Attention Is All You Need`，点击「详情」。引用星图使用 38 篇题录的快照，其中随包默认关联全文的是这篇 Transformer 论文。
+3. 打开写作助手的「实验数据图表」，上传 `examples/` 中以 `01-` 开头的 CSV，选择柱状图并生成图表。检查两行数据 27.3 和 28.4。
+
+演示入口仅监听本机，数据保存在 `local-data/demo/`。模型接口在此入口关闭。领域洞察的三篇人工示范可到[在线工作台](https://research-agent.top/v3/)选择「游客体验 → 领域洞察 → 查看人工示范」。历史示范和实时模型生成分别标识。
+
+### 已有早期 ZIP
+
+如果目录中有 `site_v3.py` 和 `examples/1706.03762v7.pdf`，但没有 `run_demo.py`，可下载 [启动脚本](https://github.com/alonely384-ui/campus-agent/raw/refs/heads/hengjian-v3/run_demo.py) 放在项目根目录，并将 [公开文件清单](https://github.com/alonely384-ui/campus-agent/raw/refs/heads/hengjian-v3/examples/public-files.json) 放进 `examples/` 后按上文启动。早期版本中的阅读器和题录字段可能不同，完整体验请使用新版 ZIP。
+
+### 独立服务配置
+
+开发者可以将 `site_v3.app` 挂载到 `/v3`。配置在模块导入时读取，需先创建存储目录并配置下表中的环境变量。公开文件清单中的相对路径以项目根目录为基准。演示入口为独立的本地配置，云端模型接入请使用独立服务环境。
 
 | 配置 | 用途 |
 | --- | --- |
@@ -76,4 +94,4 @@ $env:HJ_ORIGIN = 'http://127.0.0.1:18985'
 
 本版整合本地源码快照 `7498647` 与阅读器增量 `993a5c8`。入口为 [site_v3.py](site_v3.py)，页面位于 [ui](ui/)。[示例目录](examples/) 含文档版本、扫描件和绘图数据，标注为模拟的数据只用于检验绘图功能。
 
-可在虚拟环境运行 `python -m pytest --ignore=verify` 检查项目测试，或用 `node verify/writing-local-unit.cjs` 检查本地绘图逻辑。浏览器验证脚本依赖 Playwright，外部演示材料由 `HJ_DEMO_DIR` 指定。[验证记录](verify/) 反映原测试环境。本次合包已完成静态检查，完整服务尚待独立运行验证。
+可在虚拟环境运行 `python -m pytest --ignore=verify` 检查项目测试，或用 `node verify/writing-local-unit.cjs` 检查本地绘图逻辑。浏览器验证脚本依赖 Playwright，外部演示材料由 `HJ_DEMO_DIR` 指定。[验证记录](verify/) 反映原测试环境。已在 Windows、Python 3.12 和 Chromium 环境验证本地演示入口的游客访问、PDF 渲染、详情、星图与 CSV 制图。云端生成和账号权限测试另行开展。
