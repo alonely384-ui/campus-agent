@@ -1,12 +1,18 @@
-# 衡简 · 科研文献研读与写作助手
+# 衡简 · Hengjian
 
-衡简帮助研究者把几篇论文放在一起读，比较方法与实验条件，再沿着回答里的引用回到 PDF，核对每个数字的出处。
+**面向科研文献的 AI 研读与写作工作台**
 
-[在线体验](https://research-agent.top/v3/) · [浏览 V3 源码](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3) · [下载 V3 完整 ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-v3.zip) · [本地启动](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/README.md#本地启动)
+读论文做综述时，最难保留下来的往往是结论背后的条件。两篇论文用的是同一套数据吗？一段回答说的「第二篇」究竟是哪篇？草稿里的数字能回到原文哪一页？
 
-**当前版本在 `hengjian-v3` 分支。** 下方用一篇论文演示如何从问题走到原文。
+衡简让研究者先选定文献，再向这组材料提问。回答保留文献归属、页码和原文片段，方便读者回到 PDF 核实。核对后的材料可以用于跨篇比较、领域综述、写作和绘图。
 
-## 一次研读示例
+**[在线体验](https://research-agent.top/v3/) · [浏览 V3 源码](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3) · [下载 V3 完整 ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-v3.zip) · [本地安装](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/README.md#本地启动)**
+
+> **版本选择**　最新研读工作台在 `hengjian-v3` 分支。上方文件列表若显示 `main`，对应的是经典版。请使用上面的 V3 下载链接获取新版。[经典版说明](README-classic.md)
+
+[上手示例](#上手示例) · [联合研读](#联合研读) · [研究与写作](#研究与写作) · [系统架构](#系统架构) · [源码与运行](#源码与运行) · [验证与边界](#验证与边界)
+
+## 上手示例
 
 > Transformer Big 比 Base 高 1.1 分，这个数字从哪里来？
 
@@ -16,14 +22,107 @@
 
 ![衡简阅读器的章节、表格、公式和图注导航](https://raw.githubusercontent.com/alonely384-ui/campus-agent/hengjian-v3/docs/reader.png)
 
-## 从单篇扩展到多篇
+*阅读器中的第 4 页展示两种注意力机制。左侧的「表」「公式」「图」可以直接跳到候选页。上例的 Table 2 位于第 8 页。*
 
-- **联合研读**限定选文范围，支持按文献编号追问，检查回答中的出处归属。
-- **领域洞察**围绕研究问题组织阅读计划、对比表和待核项。
-- **引用星图与写作**帮助追踪相关工作，把证据带进草稿，再回到原文检查论断。
+想先试一次绘图，可以直接复制下面两行模型数据和表头，粘贴到「写作助手 → 数据可视化」，选择柱状图并填写图注。CSV 由浏览器解析，ECharts 负责绘图。
+
+~~~csv
+模型,WMT14英德BLEU
+Transformer Base,27.3
+Transformer Big,28.4
+~~~
+
+示例图注可写为「WMT 2014 英译德任务中，Transformer Big 的 BLEU 比 Base 高 1.1 分。数据摘自原论文 V7 第 8 页表 2，未进行独立复现。」
+
+## 联合研读
+
+把《Attention Is All You Need》和《Language Models are Few-Shot Learners》按顺序选为第 1、2 篇。以下是可以直接使用的提问示例。
+
+| 操作 | 提问 | 检查重点 |
+| --- | --- | --- |
+| 第一轮概述 | 分别概述两篇论文的核心方法，每篇给出一处原文依据。 | 点击来源，检查论文标题和页码 |
+| 第二轮追问 | 刚才提到的第二篇，具体是如何评估的？ | 核对回答是否聚焦 GPT-3，查阅不同样本设置下的提示条件 |
+| 跨篇比较 | 按研究目标、任务、评价指标和局限逐项对比。 | 找出无法直接比较的实验条件，保留缺失项 |
 
 ![单篇研读的证据卡，包含原文片段、页码和打开原文入口](https://raw.githubusercontent.com/alonely384-ui/campus-agent/hengjian-v3/docs/evidence.png)
 
-系统使用 FastAPI、PyMuPDF 和原生 JavaScript。文段定位和引用检查辅助核验，结论是否成立仍需结合原文与实验条件判断。
+*单篇证据卡示例。点击「打开原文」后，还要查看段落上下文、表头、脚注和对照组。*
 
-[查看 V3 实现与启动指南](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3#readme) · [经典版源码说明](README-classic.md) · [许可协议](LICENSE)
+普通多篇问答支持选择 **2–8 篇**。后端会校验文献访问权限和版本，并按选文组合保存历史。短材料在上下文预算内使用所选全文。长材料按论文分别检索，结合最近的问题和上轮证据，减少某一篇占满上下文的情况。
+
+## 研究与写作
+
+| 功能 | 研究者可以完成的任务 | 结果如何核对 |
+| --- | --- | --- |
+| 论文阅读 | 通过目录、表题、图注和公式候选页定位原文 | 回到 PDF 检查版本、版式和符号 |
+| 引用星图 | 从一篇论文沿引用关系寻找相关工作 | 打开文献，判断引用的语境和作用 |
+| 领域洞察 | 以「显存受限时如何选型」为例，整理量化、稀疏计算与参数高效微调研究 | 分开看训练与推理，核对硬件、精度和待核项 |
+| 写作助手 | 按研究主题整理相关工作，生成带文献编号的草稿与实验计划 | 对照证据审查数值、引用归属和计划语气 |
+| 数据可视化 | 从 CSV 生成图表、图注与三线表 | 回查原表或实验记录，区分模拟数据与实测数据 |
+
+![引用星图选中论文后，右侧展示关联文献与阅读入口](https://raw.githubusercontent.com/alonely384-ui/campus-agent/hengjian-v3/docs/graph.png)
+
+领域洞察和写作起草各自最多接收 **20 篇**材料。领域报告会标明选读范围。研究者可以优先复核证据不足的条目，再决定是否扩大检索范围或设计新实验。
+
+## 系统架构
+
+~~~mermaid
+flowchart TD
+    U["浏览器 · 选文与提问"] --> API["FastAPI · Pydantic 请求校验"]
+    API --> S["检查访问权限、文档标识与版本"]
+    S --> P["PyMuPDF · 提取带页码的文本窗口"]
+    P --> A["单篇问答 · 检索相关文段"]
+    P --> B["普通多篇问答 · 全文或逐篇检索"]
+    P --> C["领域洞察与写作 · 按任务选取证据"]
+    A --> M["大模型根据材料组织回答或草稿"]
+    B --> M
+    C --> M
+    M --> V["按任务检查引用、文献归属或数值"]
+    V --> R["展示出处与待核内容"]
+    R --> PDF["研究者回到 PDF 核对"]
+~~~
+
+### 不同问题怎样选择材料
+
+- **单篇问答**默认使用词项重叠检索。配置 `HJ_RETRIEVAL=hybrid` 后，系统以加权倒数排名融合（RRF）合并 BM25 与哈希向量检索的排序。[检索入口](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/cloud_study.py) · [排序实现](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/legacy_rag_bridge.py)
+- **多篇问答**把来源编号关联到选定文档。逐项比较模式会解析对比表结构，检查引用是否属于对应文献。[选文校验](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/multi_scope.py) · [多篇问答](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/multi_study.py) · [对比表校验](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/comparison_contract.py)
+- **综述与写作**按任务组织证据。领域综述标出待核项，写作模块使用文献编号检查草稿中的引用和数值。[领域洞察](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/insight_service.py) · [写作服务](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/writing_service.py) · [数值核对](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/numeric_validation.py)
+
+## 源码与运行
+
+使用 Python 3.11 或 3.12。以下命令获取 V3 并安装独立依赖。
+
+~~~bash
+git clone --branch hengjian-v3 --single-branch https://github.com/alonely384-ui/campus-agent.git hengjian
+cd hengjian
+python -m venv .venv
+~~~
+
+在 Windows PowerShell 中继续运行以下命令。
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+New-Item -ItemType Directory -Path .\local-data -Force | Out-Null
+$env:HJ_STORAGE = (Resolve-Path .\local-data).Path
+$env:HJ_DATABASE = Join-Path $env:HJ_STORAGE 'auth.db'
+$env:HJ_ORIGIN = 'http://127.0.0.1:18985'
+.\.venv\Scripts\python.exe -c "from fastapi import FastAPI; import site_v3, uvicorn; root = FastAPI(); root.mount('/v3',site_v3.app); uvicorn.run(root,host='127.0.0.1',port=18985)"
+~~~
+
+打开 [本地工作台](http://127.0.0.1:18985/v3/)，选择游客体验。云端生成使用服务端配置的模型接口，公开 PDF 需要配置文件清单。本地安装使用独立数据库。[配置与验证指南](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/README.md#本地启动)
+
+| 从哪里开始读代码 | 主要内容 |
+| --- | --- |
+| [site_v3.py](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/site_v3.py) | 应用入口、会话、路由注册与页面资源 |
+| [ui/](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3/ui) | 原生 HTML、CSS、JavaScript，含阅读器、问答、领域洞察和写作工作台 |
+| [legacy_read.py](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/legacy_read.py) · [reader.html](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/ui/reader.html) | 表题与图注识别、公式候选行和页码跳转 |
+| [examples/](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3/examples) | V1、V7、扫描版 PDF 和绘图 CSV |
+| [verify/](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3/verify) | 浏览器验证脚本和原测试环境的记录 |
+
+## 验证与边界
+
+- **可直接核查的记录**包括论文列表筛选、CSV 绘图、三线表与图注追加、综述选文和缺少模型配置时的提示。[写作工作台记录](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/verify/studio21-e2e-results.json) · [综述工作台记录](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/verify/insight20-e2e-results.json)
+- **自动化测试范围**与分支有关。经典版的 GitHub Actions 运行结果对应 `main`。V3 可从选文范围、跨篇引用和写作校验用例入手。[选文测试](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/test_multi_scope.py) · [多篇测试](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/test_multi_study.py) · [写作测试](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/test_writing_service.py)
+- **阅读与判断**需要结合原文。公式导航利用 PDF 文本层识别候选行，扫描件与复杂排版可能漏检。引用能定位到某页，也需要读者判断该页能否支撑论断。历史记录与人工示范按页面标识阅读。
+
+[源码许可协议](LICENSE) · [经典版完整文档](README-classic.md)
