@@ -30,6 +30,7 @@ MAX_ANSWER_TOKENS = 1800
 
 
 class MultipleQuestion(MultipleSelection):
+    dual_review: bool = Field(default=False, strict=True)
     question: str = Field(min_length=1, max_length=4000)
     comparison: bool = Field(default=False, strict=True)
     comparison_format: Literal["markdown", "matrix", "auto"] = "auto"
@@ -83,7 +84,7 @@ def _ordinary_pool(scope, pool, question, history):
     if sum(len(i["quote"].encode()) + len(i["title"].encode()) + 100 for i in pool.values()) + reserve < FULLTEXT_BYTE_LIMIT:
         return pool
     from provincial import query_terms
-    from cloud_study import _retrieve
+    from paper_retrieval import Paper
     hints = " ".join(t["question"][:200] for t in history[-2:])
     terms = query_terms(question + " " + hints) + " abstract introduction"
     terms += " " + " ".join(v for k,v in {"评估":"evaluation evaluate zero-shot few-shot", "架构":"architecture","区别":"method","差异":"method","创新":"propose","贡献":"contributions","性能":"performance","缺点":"limitations","规模":"parameters","损失":"loss","消融":"ablation"}.items() if k in terms)
@@ -91,7 +92,7 @@ def _ordinary_pool(scope, pool, question, history):
     keep = set()
     for doc in scope.documents:
         chunks = [i for i in pool.values() if i["document_id"] == doc.document_id]
-        picked,_ = _retrieve([dict(i,source_id=i["id"]) for i in chunks],terms)
+        picked = Paper([dict(i,source_id=i["id"]) for i in chunks]).rank(terms, semantic_query=question)
         keep.update(i["source_id"] for i in picked[:6])
         keep.add(chunks[0]["id"])
         keep.update([i["id"] for i in chunks if i["id"] in recent][:1])
@@ -118,7 +119,7 @@ def _messages(scope, pool, body, history, comparison_format="markdown"):
         history = []
     context = "\n\n".join(f'[{alias}] 文档{item["document_id"]}《{item["title"]}》PDF第{item["page"]}页\n{item["quote"]}' for alias, item in pool.items())
     user = {"role": "user", "content": "本轮可用原文证据\n" + context + "\n\n问题\n" + body.question}
-    if not body.comparison:
+    if not body.comparison and not getattr(body,"dual_review",False):
         focus = list(dict.fromkeys(i["title"] for i in pool.values()))
         user["content"] += "\n\n" + ("本次只回答《"+focus[0]+"》，不比较其他论文。" if len(focus)==1 else "按选文顺序逐篇简答。")
         user["content"] += "直接回答，每篇只写一个短段落，不另写总结。每句必须在句末标记本轮原文的真实编号，例如[{}]。绝对不要省略方括号引用。".format(next(iter(pool)))
@@ -254,7 +255,8 @@ def _save_evidence(store, owner_id, call_id, sources):
 
 def _coverage(scope, sources):
     cited = {item["document_id"] for item in sources}
-    return [{"document_id": doc.document_id, "status": "cited" if doc.document_id in cited else "not_cited"}
+    focused=len(cited)==1 and all(item.get("focused_document")==item["document_id"] for item in sources)
+    return [{"document_id": doc.document_id, "status": "cited" if doc.document_id in cited else ("not_requested" if focused else "not_cited")}
             for doc in scope.documents]
 
 
@@ -275,7 +277,7 @@ def install_multi_study(app, svc, origin: str):
         items = store.history(scope.owner_id, key)
         for item in items:
             item["coverage"] = _coverage(scope, item["evidence"])
-            item["partial"] = any(row["status"] != "cited" for row in item["coverage"])
+            item["partial"] = any(row["status"] == "not_cited" for row in item["coverage"])
             item["matrix"] = matrices.get(scope.owner_id, item["id"])
             if item["matrix"]:
                 item["partial"] = item["matrix"]["partial"]
@@ -283,7 +285,7 @@ def install_multi_study(app, svc, origin: str):
 
     @router.post("/ask-multiple")
     async def ask(body: MultipleQuestion, request: Request):
-        comparison_format = _resolved_comparison_format(body)
+        comparison_format = "matrix" if body.dual_review and body.comparison else _resolved_comparison_format(body)
         structured = body.comparison and comparison_format == "matrix"
         try:
             dimensions = dimensions_for(body.question, body.comparison_preset, body.comparison_dimensions) if structured else []
@@ -300,7 +302,12 @@ def install_multi_study(app, svc, origin: str):
                     yield _event("delta", {"text":f"你好！已选 {len(scope.documents)} 篇论文。可以先问「这几篇主要讲了什么」，再追问其中一篇。"})
                     yield _event("done", {"greeting":True})
                 return StreamingResponse(hello(),media_type="text/event-stream")
-        key, url, model = _model_config()
+        if body.dual_review:
+            from dual_review import configured
+            if not configured():
+                raise HTTPException(503,"双模型核验未启用，未发送论文内容")
+        else:
+            key, url, model = _model_config()
         evidence = await run_in_threadpool(guard.fulltext, scope)
         pool = {f"E{index}": item for index, item in enumerate(evidence, 1)}
         selection_id = _selection_key(scope)
@@ -309,14 +316,34 @@ def install_multi_study(app, svc, origin: str):
             pool = await run_in_threadpool(_ordinary_pool, scope, pool, body.question, previous)
         target = None
         if not body.comparison:
-            refs = re.findall(r"第\s*([一二三四五六七八1-8])\s*篇",body.question)
-            if len(refs)==1 and not re.search(r"比较|区别|不同|对比|其他|其它|分别|另|两篇|[和与及、].{0,4}篇",body.question):
-                number = int(refs[0]) if refs[0].isdigit() else "一二三四五六七八".index(refs[0])+1
+            from experiment_scope import focus_text
+            focus = focus_text(body.question) if re.search(r"(?:仅|只)(?:看|依据|根据|查|用|限于?)?\s*第",body.question) else body.question
+            refs = re.findall(r"第\s*([一二三四五六七八1-8])\s*篇",focus)
+            refs=list(dict.fromkeys(str(int(v) if v.isdigit() else "一二三四五六七八".index(v)+1) for v in refs))
+            if len(refs)==1 and not re.search(r"比较|区别|不同|对比|其他|其它|分别|另|两篇|[和与及、].{0,4}篇",focus):
+                number = int(refs[0])
                 if number>len(scope.documents):
                     raise HTTPException(422,{"message":"指定序号超出当前选文范围"})
                 target=scope.documents[number-1]
                 pool={k:v for k,v in pool.items() if v["document_id"]==target.document_id}
-        messages, prompt_bytes, turns_used = _messages(scope, pool, body, previous, comparison_format)
+        try:
+            messages, prompt_bytes, turns_used = _messages(scope, pool, body, previous, comparison_format)
+        except HTTPException as exc:
+            if not body.comparison or not isinstance(exc.detail, dict) or exc.detail.get("code") != "fulltext_too_large":
+                raise
+            from paper_retrieval import compare_pool
+            axes = dimensions or dimensions_for(body.question)
+            pool = await run_in_threadpool(compare_pool, pool, body.question, axes,
+                                           FULLTEXT_BYTE_LIMIT - 12000 - len(body.question.encode()))
+            messages, prompt_bytes, turns_used = _messages(scope, pool, body, previous, comparison_format)
+
+        if body.dual_review:
+            from multi_dual import events as paired_events
+            mode = "selected_fulltext" if len(pool)==len(evidence) else "per_paper"
+            return StreamingResponse(paired_events(store,guard,scope,selection_id,pool,body,messages,
+                                                    turns_used,mode,dimensions,matrices,max_tokens),
+                                     media_type="text/event-stream",
+                                     headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})
 
         async def events():
             call_id = None
@@ -405,7 +432,7 @@ def install_multi_study(app, svc, origin: str):
                     raise ValueError("incomplete_response")
                 if structured:
                     yield _event("phase", {"stage": "checking_sources", "message": "正在校验逐项原文与来源"})
-                    matrix = parse_matrix(answer, scope, pool, dimensions)
+                    matrix = parse_matrix(answer, scope, pool, dimensions, question=body.question)
                     aliases = list(dict.fromkeys(ref["id"] for cell in matrix["cells"] for ref in cell["evidence"]))
                     canonical = [pool[alias]["id"] for alias in aliases]
                     guard.resolve_citations(scope, canonical, evidence)

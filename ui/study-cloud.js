@@ -79,7 +79,11 @@
     if (!select.value) { show('请先选择一篇论文');select.focus();return; }
     const selected=documents.find(row=>String(row.document_id || row.id)===select.value);
     if(!selected || selected.parse_status!=='ready'){show('请选择有可读原文的论文');return;}
-    const request = {document_id:select.value,question};
+    const dual = model?.value === 'deep';
+    if(dual && (model.selectedOptions[0]?.disabled || document.body.classList.contains('s90-multi'))){
+      show('当前无法使用双模型核验，请切回 DeepSeek。');return;
+    }
+    const request = {document_id:select.value,question,dual_review:dual};
     controller = new AbortController();busy(true);show('正在提交单篇研读请求…');
     message('user',question);const node = message('assistant','');const stream=ProvincialCore.streamAnswer(node);let answer='',proof=[],roles=[],roleStatus='';node.scrollIntoView({block:'nearest'});input.value = '';
     let completed = false, terminal = false, timer;
@@ -97,7 +101,8 @@
         if (!lines.length) return;
         let data;try { data = JSON.parse(lines.join('\n')); } catch { throw Error('研读事件格式无效'); }
         event = data.type || event;
-        if (event === 'meta') { currentSession = data.session_id || currentSession;show('DeepSeek 🐋 正在研读…'); }
+        if (event === 'meta') { currentSession = data.session_id || currentSession;show(data.review?(data.history_turns_used?'接续最近 '+data.history_turns_used+' 轮问答，':'')+'DeepSeek 与 Gemini 正在独立核对原文…':'DeepSeek 🐋 正在研读…'); }
+        if(event==='phase')show(data.message);
         if(event==='status')roleStatus=data.text;
         if(event==='roles')roles=data.items||[];
         if(event==='evidence')proof.push(...(data.evidence||data.items||[data]));
@@ -106,7 +111,7 @@
           completed=terminal=true;
           if(data.greeting){stream.stop();node.textContent=answer;show('可以继续提问');node.scrollIntoView({block:'nearest'});return;}
           stream.finish();stream.foldRoles(roles,roleStatus);sources(node,proof,select.value);
-          show(data.greeting?'可以继续提问':data.cached?'依据本篇精华卡与首页摘要':data.truncated?'已达到回答长度上限':'研读完成');
+          show(data.review_status || (data.greeting?'可以继续提问':data.cached?'依据本篇精华卡与首页摘要':data.truncated?'已达到回答长度上限':'研读完成'));
           node.scrollIntoView({block:'start'});
         }
         if (event === 'error') { terminal = true;throw Error(data.message || data.detail || '云端研读失败'); }
@@ -144,6 +149,20 @@
   },true);
   window.addEventListener('keydown',event => { if (event.target === input && event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault();event.stopImmediatePropagation();send(); } },true);
   const model = el('modelProfile');if (model) { model.replaceChildren(new Option('🐋 DeepSeek · default · deepseek-chat','default'));model.value = 'default';model.disabled = true; }
+  if(model && registered()){
+    const opt = new Option('DeepSeek + Gemini · 独立核验','deep');
+    opt.disabled=true;model.add(opt);
+    json('/study/dual-status').then(data=>{
+      opt.disabled=!data.available;
+      model.disabled=false;
+    }).catch(()=>{opt.disabled=true;});
+    model.addEventListener('change',()=>{
+      const multi=document.body.classList.contains('s90-multi');
+      const label=model.value==='deep'?'问题、相关历史和原文片段将发送给 DeepSeek 与 Gemini，每题 2 次，启用复审时最多 4 次。':'DeepSeek';
+      if(multi)el('s90MultiStatus').textContent=label;
+      else show(label);
+    });
+  }
   const scope = el('chatScope');if (scope) { scope.replaceChildren(new Option('单篇研读','single'));scope.value = 'single';scope.disabled = true; }
   window.StudyCloud = {send,refresh:loadDocuments};
   if(!registered()){select.replaceChildren(new Option('登录后选择库内论文',''));sendButton.disabled=true;show('游客可浏览公开展示，上传与云端研读请先登录注册账户');const link=document.createElement('a');link.href=base+'/';link.textContent='注册或登录';panel.append(link);return;}

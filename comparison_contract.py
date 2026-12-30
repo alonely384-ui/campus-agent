@@ -72,7 +72,8 @@ def _contains(fragment, source):
     return re.search(left + re.escape(fragment) + right, source) is not None
 
 
-def parse_matrix(raw, scope, pool, dimensions):
+def parse_matrix(raw, scope, pool, dimensions, *, question=""):
+    from experiment_scope import permits
     try:
         data = json.loads(raw)
     except (ValueError, TypeError) as exc:
@@ -128,6 +129,11 @@ def parse_matrix(raw, scope, pool, dimensions):
             reason = "condition_not_in_quote"
         elif condition and not any(_contains(value, ref["quote"]) and _contains(condition, ref["quote"]) for ref in clean_refs):
             reason = "condition_not_bound_to_value"
+        elif question:
+            clean_refs=[ref for ref in clean_refs if permits(
+                question+" "+dim,ref["quote"],value=value,condition=condition)]
+            if not clean_refs:
+                reason="experimental_condition_mismatch"
         if reason:
             status = "not_found" if reason == "no_evidence_extracted" else "needs_review"
             value, condition, clean_refs = "", "", []

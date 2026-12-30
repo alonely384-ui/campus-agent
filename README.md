@@ -6,6 +6,14 @@
 
 [在线体验](https://research-agent.top/v3/) · [浏览 V3 源码](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3) · [下载 V3 完整 ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-v3.zip) · [本地启动](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/README.md#本地启动)
 
+## 单篇与多篇双模型核验
+
+登录后，在智能问答中选择一篇论文或 2–8 篇论文，切换到 **DeepSeek + Gemini**。两路模型读取同一组证据，系统核对摘录、页码及部分实验条件。遇到分歧，可打开原文，确认数字对应的模型和实验设置。
+
+例如，选中 LoRA 论文，问「在 r = 4 的检查点压缩示例里，作者只适配了哪两个投影矩阵？」再追问「这个条件适用于文中所有实验吗？」核对答案有没有把一个示例推广到全文。
+
+双模型默认关闭。离线演示不调用真实模型。启用前请阅读[服务端配置、费用与验收方法](DUAL_REVIEW.md)。两路回答一致仍需核对原文。
+
 ## 从一条结论回到原文
 
 打开《Attention Is All You Need》V7，先看摘要中的翻译成绩，再打开阅读器侧栏的「表格」，选择 **Table 2**。第 8 页的表头给出了任务和指标，表格中的两行数据决定了这句话可以怎么写。
@@ -40,7 +48,7 @@
 
 ## 证据如何进入回答
 
-- **单篇问答**按页切分 PDF，默认使用词项重叠检索。可选混合模式通过加权 RRF 融合 BM25 与哈希向量排序。[检索实现](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/cloud_study.py)
+- **单篇问答**支持短文直读和长文分段检索。长文可在 BM25 等通道上加入本地 E5 语义向量和候选重排。[检索实现](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/cloud_study.py)
 - **多篇研读**先检查选文权限、文档标识和版本。普通问答在预算内使用所选全文，超出预算后逐篇检索，并保留上一轮的相关线索。返回结果时检查引用编号与文献归属。[范围校验](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/multi_scope.py) · [问答与追问](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/multi_study.py)
 - **领域洞察与写作**使用带编号的证据组织综述和草稿。证据不足的内容需要复核，研究创新性还要通过查新和实验验证。[综述生成](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/insight_service.py) · [写作与核查](https://github.com/alonely384-ui/campus-agent/blob/hengjian-v3/writing_service.py)
 
@@ -88,7 +96,7 @@ python3 -m venv .venv
 | `HJ_ORIGIN` | 与浏览器访问地址的协议、主机和端口一致 |
 | `HJ_PUBLIC_FILES` | 公开 PDF 清单路径，每项包含 filename 与 path。public.json 提供目录及图谱快照 |
 | `LLM_BASE_URL`、`LLM_MODEL`、`LLM_API_KEY` | 服务端模型接口、模型名与访问密钥 |
-| `HJ_RETRIEVAL=hybrid` | 启用混合检索 |
+| `HJ_RETRIEVAL=hybrid` | 切换到旧版单篇混合检索 |
 
 ## 源码与验证
 

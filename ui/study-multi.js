@@ -57,7 +57,13 @@
   function setMode(mode) {
     if (controller) return;
     if(mode!==state.mode && byId("cloudDocument")?.disabled)return;
+    const changing = state.mode !== mode;
     state.mode = mode;
+    const model=byId('modelProfile');
+    if(changing && model?.value==='deep'){
+      model.value='default';
+      model.dispatchEvent(new Event('change',{bubbles:true}));
+    }
     switchView();
     document.body.classList.toggle("s90-multi", mode === "multiple");
     byId("s90MultiPanel").hidden = mode !== "multiple";
@@ -210,7 +216,11 @@
     const question = byId("q").value.trim();
     if (!question) throw Error("请输入问题。");
     if (question.length > 4000) throw Error("问题请控制在 4000 字以内。");
+    const picker=byId('modelProfile');
+    const dual=picker?.value==='deep';
+    if(dual && picker.selectedOptions[0]?.disabled)throw Error("当前双模型不可用，请切回 DeepSeek。");
     const request = {
+      ...(dual?{dual_review:true}:{}),
       document_ids: rows.map((row) => row.document_id),
       question,
       comparison: state.matrix,
@@ -244,6 +254,7 @@
     link.className = "cloud-evidence";
   }
   function drawMatrix(parent, matrix) {
+    if(matrix.review_status)add("p",parent,matrix.review_status);
     const root = add("section", parent);
     root.className = "s90-matrix-result";
     add("h3", root, matrix.partial ? "逐项对比 · 部分证据待补" : "逐项对比 · 原文已绑定");
@@ -263,7 +274,12 @@
         const cell = matrix.cells.find(c => c.document_id === doc.document_id && c.dimension === dimension);
         const td = add("td", row);
         if (cell?.status !== "evidence_found") {
-          add("p", td, cell?.status === "needs_review" ? "待核对 · 未展示未通过校验的内容" : "当前未提取到该项证据");
+          add("p", td, cell?.reason==="dual_disagreement" ? "两路摘录或实验条件不同，请核对原文" : cell?.status === "needs_review" ? "待核对 · 未展示未通过校验的内容" : "当前未提取到该项证据");
+          for(const alt of cell?.alternatives||[]){
+            add("p",td,alt.provider+" · "+alt.value);
+            if(alt.condition)add("small",td,"条件原文："+alt.condition);
+            for(const source of alt.evidence)sourceLink(td,source);
+          }
           continue;
         }
         add("p", td, cell.value);
@@ -348,7 +364,7 @@
         }
         if (!dataLines.length) return;
         const data = JSON.parse(dataLines.join("\n"));
-        if (event === "meta") status((data.history_turns_used ? "已接续本组 "+data.history_turns_used+" 轮对话，" : "")+(data.retrieval_mode==="per_paper"?"正在逐篇检索…":"正在研读所选论文…"));
+        if (event === "meta") status((data.review?"DeepSeek 与 Gemini 独立核验中。":"")+(data.history_turns_used ? "已接续本组 "+data.history_turns_used+" 轮对话，" : "")+(data.retrieval_mode==="per_paper"?"正在逐篇检索…":"正在研读所选论文…"));
         if (event === "phase") status(data.message);
         if (event === "matrix") { hasMatrix = true;drawMatrix(result, data);text.hidden = true; }
         if (event === "evidence" && !request.comparison) for (const source of data.items || []) sourceLink(result, source);
@@ -356,7 +372,8 @@
         if (event === "done") {
           terminal = true;completed = true;
           result.scrollIntoView({block:"start"});
-          status(!request.comparison ? (data.partial?"本次只引用了部分论文，可继续追问其他论文。":"可继续追问，例如「第二篇的方法有什么局限？」") : data.partial ? "回答完成，部分比较项缺少证据，请核对原文。" : "回答完成，点击各项来源核对原文。");
+          if(data.review_status)status(data.review_status+(data.partial?" · 部分材料待核对":""));
+          else status(!request.comparison ? (data.partial?"本次只引用了部分论文，可继续追问其他论文。":"可继续追问，例如「第二篇的方法有什么局限？」") : data.partial ? "回答完成，部分比较项缺少证据，请核对原文。" : "回答完成，点击各项来源核对原文。");
         }
         if (event === "error") { terminal = true;throw Error(data.message || "生成失败。"); }
       };

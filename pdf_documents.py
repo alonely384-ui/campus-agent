@@ -155,6 +155,9 @@ def create_pdf_router(
                 persist, path, owner, _filename(request.headers.get("x-filename", "document.pdf")),
                 size, digest.hexdigest(),
             )
+            if os.getenv("HJ_EMBED_DIR"):
+                from retrieval_runtime import schedule
+                schedule(objects/(result["id"]+".pdf"))
             result["download_url"] = str(request.scope.get("root_path", "")).rstrip("/") + result["download_url"]
             return result
         finally:

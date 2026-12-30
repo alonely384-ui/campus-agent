@@ -24,6 +24,12 @@ class LibraryTest(unittest.TestCase):
                 doc.new_page().insert_text((50,100), f"Photon flux and transfer learning for sample {i}.")
                 doc.save(path)
             manifest[name] = dict(filename=name, title=f"Open study {i}", path=str(path))
+        # Keep the fixture allowlist independent of the packaged public catalog.
+        snapshot = {"/papers/files": {"files": list(manifest.values())}}
+        (f.root/"public.json").write_text(json.dumps(snapshot), "utf8")
+        catalog_path = patch("public_study.__file__", str(f.root/"public_study.py"))
+        catalog_path.start()
+        self.addCleanup(catalog_path.stop)
         source = f.root/"manifest.json"
         source.write_text(json.dumps(manifest),"utf8")
         env = patch.dict(os.environ,HJ_PUBLIC_FILES=str(source),HJ_STORAGE=str(f.root),LLM_API_KEY="")

@@ -22,10 +22,16 @@ function drawMenu(){
  const entries=[['deepseek','DeepSeek','default','deepseek'],['gemini','Gemini','deep','gemini'],['dual','DeepSeek + Gemini','deep','deepseek'],['local','本地研读','local',null]];
  for(const [id,label,profile,leader] of entries){
  const option=[...picker.options].find(x=>x.value===profile),info=profiles?.find(x=>x.id===profile);
+ const single=!!window.StudyCloud;
+ if(single && id==='gemini')continue;
  const row=document.createElement('button');row.type='button';row.setAttribute('role','menuitem');row.className='hj-model-option';
  row.disabled=!option||option.disabled||(id==='gemini'&&!supportsGemini(profiles||[]));
  row.innerHTML=(icons[id]?badge(id):id==='dual'?badge('deepseek')+badge('gemini'):'')+'<span>'+label+'<small></small></span>';
  row.querySelector('small').textContent=profile==='deep'?(info?.available?'双模型核验 · 最多4次':'双模型核验 · 当前未启用'):(info?.status||'读取模型状态中');
+ if(single && id==='dual'){
+   row.disabled=!option||option.disabled;
+   row.querySelector('small').textContent=row.disabled?'双模型未配置':'双模型 2 次 · 复审最多共 4 次';
+ }
  row.onclick=()=>{picker.value=profile;if(lead&&leader){lead.value=leader;lead.dispatchEvent(new Event('change',{bubbles:true}))}picker.dispatchEvent(new Event('change',{bubbles:true}));menu.hidden=true;button.setAttribute('aria-expanded','false');render()};
  menu.append(row)
  }

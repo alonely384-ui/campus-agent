@@ -439,8 +439,10 @@ class _Scored:
     channels: tuple[str, ...]
 
 
-def _embed_texts(embedder, texts: Sequence[str]) -> Sequence[Sequence[float]]:
-    function = getattr(embedder, "embed", embedder)
+def _embed_texts(embedder, texts: Sequence[str], *, query=False) -> Sequence[Sequence[float]]:
+    function = getattr(embedder, "embed_query" if query else "embed_passages", None)
+    if function is None:
+        function = getattr(embedder, "embed", embedder)
     return function(list(texts))
 
 
@@ -551,6 +553,7 @@ class HybridIndex:
         max_per_source: int = MAX_PER_SOURCE,
         candidate_pool: int | None = None,
         require_term_overlap: bool = True,
+        semantic_query: str | None = None,
     ) -> HybridResult:
         top_k = max(1, int(top_k))
         configured = dict(self.weights)
@@ -604,7 +607,7 @@ class HybridIndex:
                 if embedder is None:
                     raise DenseUnavailable("dense_embedder_unavailable")
                 document_vectors = self._dense_vectors_for(embedder)
-                query_dense = _normalise_vectors(_embed_texts(embedder, [question]), 1)[0]
+                query_dense = _normalise_vectors(_embed_texts(embedder, [semantic_query or question], query=True), 1)[0]
                 if document_vectors and len(query_dense) != len(document_vectors[0]):
                     raise DenseUnavailable("dense_dimension_mismatch")
                 dense_scores = sorted(
@@ -619,10 +622,15 @@ class HybridIndex:
                 failed_channels.append("dense")
                 channel_errors["dense"] = type(exc).__name__
 
+        if dense_ids and not matched_terms:
+            # Cross-language queries may have no shared tokens. Zero-score lexical
+            # ties must not boost the first pages over actual semantic matches.
+            hash_ids = []
+
         # 通道三：BM25
         bm25_all = bm25_rank(self._bm25, question_tokens, len(self.chunks))
         candidate_set = set(candidates)
-        bm25_ids = [index for index in bm25_all if index in candidate_set][:recall_n]
+        bm25_ids = [index for index in bm25_all if index in candidate_set][:recall_n] if matched_terms else []
 
         mode, effective = channel_mode_and_weights(configured, use_dense, failed_channels)
         order, fused, channels = fuse_rankings(
