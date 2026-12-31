@@ -197,7 +197,7 @@ def revisit(chunks, evidence, conflicts, question):
     return extra, "回查原文另找到候选片段："+"、".join(notes)+"。数值或术语命中不能单独消除分歧。" if notes else "回查全文未找到可补充的相关片段。"
 
 
-async def review_events(store, owner, body, evidence, event, chunks, mode, previous=()):
+async def review_events(store, owner, body, evidence, event, chunks, mode, previous=(), local=None):
     pool = {e["id"]: EvidenceItem(e["id"], "本篇", e["page"], e["quote"]) for e in evidence}
     providers = ("DeepSeek", "Gemini")
     calls = []
@@ -205,6 +205,13 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
     excluded = set()
     usage = {}
     try:
+        local_refs=[]
+        if local:
+            from layout_evidence import bind
+            start=len(evidence)
+            local_answer=bind(local,evidence)
+            local_refs=evidence[start:]
+            mode=mode+"+"+local[0]
         calls = store.reserve(owner, body.document_id, body.question, evidence, pair=True)
         history = context(previous)
         yield event("meta", {"review": True, "retrieval_mode": mode, "history_turns_used": len(history)})
@@ -230,11 +237,11 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
             primary_fn=reviewer(providers[0]), secondary_fn=reviewer(providers[1]),
             primary_model=providers[0], secondary_model=providers[1],
             per_call_timeout=38, overall_timeout=40, max_total_calls=2)
-        if not received:
+        if not received and not local:
             yield event("error", {"message":"两路核验均未完成，请检查模型配置或稍后重试。"})
             return
         both = len(received) == 2
-        title = "双模型独立核验" if both else f"仅 {next(iter(received))} 返回，未完成双模型核验"
+        title = "双模型独立核验" if both else (f"仅 {next(iter(received))} 返回，未完成双模型核验" if received else "两路均未完成")
         # Providers can repeat a disputed answer under a second topic.
         # Never let a different topic label promote one side to the conclusion.
         lines = [] if result.unresolved_conflicts else [
@@ -257,7 +264,7 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
         import adjudicate
         if excluded:
             notes.append("已排除未能对应问题指标或实验条件的引文。")
-        if both and adjudicate.enabled() and (result.unresolved_conflicts or
+        if not local and both and adjudicate.enabled() and (result.unresolved_conflicts or
                 (not lines and (excluded or any(received.values()) or mode != "short_fulltext"))):
             from starlette.concurrency import run_in_threadpool
             from multi_study import _save_evidence
@@ -301,13 +308,18 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
             notes.append("至少一路未找到足够依据，不能视为两路一致。")
         answer = "【结论】"+title+"\n"+("\n".join(lines) or "暂无可采纳的结论，请核对原文。")
         answer += "\n【局限】" + (" ".join(notes) or "两路独立审读不代表结论一致，请对照原文确认。")
+        if local:
+            title=("原文数值存在差异" if local[0]=="metric_disagreement" else "按原文表格定位") + " · "+title
+            answer=local_answer+"\n"+title+"。上方依据来自原文检查，不代表模型达成一致。"
+            if result.unresolved_conflicts:
+                answer+="两路结论有分歧。"
         # The first record owns the single history entry, including degraded answers.
         history_id = calls[0]
         store.finish(calls[1], "reviewed" if "Gemini" in received else "failed", "", usage.get("Gemini", {}))
         store.finish(history_id, "completed", answer, usage.get("DeepSeek", {}))
         calls.clear()
         yield event("delta", {"text":answer})
-        anchors = {}
+        anchors = {e["id"]:[e["quote"]] for e in local_refs}
         for claim in result.verified_claims:
             if f"[{claim.evidence_id}]" in answer and claim.quote:
                 anchors.setdefault(claim.evidence_id, []).append(claim.quote)

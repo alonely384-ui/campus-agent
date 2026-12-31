@@ -120,7 +120,7 @@
         if (!lines.length) return;
         let data;try { data = JSON.parse(lines.join('\n')); } catch { throw Error('研读事件格式无效'); }
         event = data.type || event;
-        if (event === 'meta') { currentSession = data.session_id || currentSession;show(data.review?(data.history_turns_used?'接续最近 '+data.history_turns_used+' 轮问答，':'')+'DeepSeek 与 Gemini 正在独立核对原文…':'DeepSeek 🐋 正在研读…'); }
+        if (event === 'meta') { currentSession = data.session_id || currentSession;show(['table_alignment','metric_disagreement'].includes(data.retrieval_mode)?'正在核对 PDF 原文…':data.review?(data.history_turns_used?'接续最近 '+data.history_turns_used+' 轮问答，':'')+'DeepSeek 与 Gemini 正在独立核对原文…':'DeepSeek 🐋 正在研读…'); }
         if(event==='phase')show(data.message);
         if(event==='status')roleStatus=data.text;
         if(event==='roles')roles=data.items||[];
@@ -129,6 +129,7 @@
         if(event==='done'){
           completed=terminal=true;
           if(data.greeting){stream.stop();node.textContent=answer;show('可以继续提问');node.scrollIntoView({block:'nearest'});return;}
+          if(data.anchors)proof.sort((a,b)=>Number(!!data.anchors[b.id])-Number(!!data.anchors[a.id]));
           stream.finish();stream.foldRoles(roles,roleStatus);sources(node,proof,select.value,answer,data.anchors);
           show(data.review_status || (data.greeting?'可以继续提问':data.cached?'依据本篇精华卡与首页摘要':data.truncated?'已达到回答长度上限':'研读完成'));
           node.scrollIntoView({block:'start'});

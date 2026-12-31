@@ -235,9 +235,17 @@ class StudyStore:
             conn.execute("UPDATE study_calls SET status=?,answer=?,usage=?,error_code=?,completed_at=? WHERE id=? AND status='reserved'",
                 (status, answer, json.dumps(usage), error_code, datetime.now(timezone.utc).isoformat(), call_id))
 
+    def record_local(self,owner,document_id,question,answer,evidence):
+        now=datetime.now(timezone.utc).isoformat()
+        key=secrets.token_hex(16)
+        with closing(sqlite3.connect(self.path,timeout=15)) as db,db:
+            db.execute("INSERT INTO study_calls(id,owner,document_id,day,status,question,answer,evidence,created_at,completed_at) VALUES(?,?,?,'','local',?,?,?,?,?)",
+                       (key,owner,document_id,question,answer,json.dumps(evidence,ensure_ascii=False),now,now))
+        return key
+
     def history(self, owner: int, document_id: str) -> list[dict]:
         with closing(sqlite3.connect(self.path)) as conn:
-            rows = conn.execute("SELECT id,question,answer,evidence,created_at FROM study_calls WHERE owner=? AND document_id=? AND status IN ('completed','card') ORDER BY created_at DESC LIMIT 6", (owner, document_id)).fetchall()
+            rows = conn.execute("SELECT id,question,answer,evidence,created_at FROM study_calls WHERE owner=? AND document_id=? AND status IN ('completed','card','local') ORDER BY created_at DESC LIMIT 6", (owner, document_id)).fetchall()
         return [{"id": row[0], "question": row[1], "answer": row[2], "evidence": json.loads(row[3]), "created_at": row[4]} for row in reversed(rows)]
 
 
@@ -344,6 +352,22 @@ def install_cloud_study(app, svc, origin: str):
         path = document_path(body.document_id)
         request.state.study_versions = [await run_in_threadpool(lambda: hashlib.sha256(path.read_bytes()).hexdigest())]
         previous = await run_in_threadpool(store.history, user_id, body.document_id)
+        import layout_evidence
+        local=None
+        if layout_evidence.request(question) or "bleu" in question.lower():
+            local=await run_in_threadpool(lambda: layout_evidence.check(path,_extract(path),question))
+        if local and not body.dual_review:
+            refs=[]
+            text=layout_evidence.bind(local,refs)
+            async def verified_local():
+                key=None
+                if not body.preview_only:
+                    key=await run_in_threadpool(store.record_local,user_id,body.document_id,question,text,refs)
+                yield _event("meta",dict(retrieval_mode=local[0]))
+                yield _event("evidence",dict(items=refs,document_id=body.document_id))
+                yield _event("delta",dict(text=text))
+                yield _event("done",dict(call_id=key,review_status="本地表格核对" if local[0]=="table_alignment" else "原文有不同数值，请核对适用条件",anchors={e["id"]:[e["quote"]] for e in refs}))
+            return StreamingResponse(verified_local(),media_type="text/event-stream",headers={"Cache-Control":"no-store"})
         if body.dual_review:
             from dual_review import configured, review_events, search_question
             if body.preview_only or not configured():
@@ -352,7 +376,7 @@ def install_cloud_study(app, svc, origin: str):
             if not chunks:
                 raise HTTPException(422, "PDF 无可检索文本")
             evidence, mode = await run_in_threadpool(single, chunks, search_question(question, previous), body.use_dense)
-            return StreamingResponse(review_events(store, user_id, body, evidence, _event, chunks, mode, previous),
+            return StreamingResponse(review_events(store, user_id, body, evidence, _event, chunks, mode, previous, local),
                 media_type="text/event-stream", headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})
         response = await single_response(body, path, library.get(body.document_id), user_id, previous,
                                          store, _event, _extract, allow_remote=False)
