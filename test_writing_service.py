@@ -70,6 +70,15 @@ class WritingTests(unittest.TestCase):
         self.assertIn("Attention",result["evidence"][0]["lines"][0]["quote"])
         self.assertFalse(self.calls)
 
+    def test_shared_and_missing_numbers(self):
+        body = {"markdown":"准确率达 99.7% [C1][C2]。提升 17%。另有描述 [C1][C2]。",
+                "references":[{"key":key,"local_file":"test.pdf"} for key in ("C1","C2")]}
+        answer = self.client.post("/d21/audit",json=body).json()["answer"]
+        self.assertIn("多篇合引，需逐篇确认数字归属：99.7% [C1] [C2]",answer)
+        self.assertIn("数字缺少引用：17%",answer)
+        self.assertEqual(answer.count("多篇合引"),1)
+        self.assertFalse(self.calls)
+
     def test_translation(self):
         for answer, status in [("We used 3 GPUs [12] $x_1$.",200),("We used 4 GPUs [12] $x_1$.",502),("We used 3 GPUs [12] $x_2$.",502)]:
             self.answer=answer

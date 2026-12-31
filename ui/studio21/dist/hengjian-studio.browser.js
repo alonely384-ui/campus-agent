@@ -772,9 +772,18 @@ async function resolveLocalPaperUrl(ref, quote, readerPrefix = '../reader.html')
     if (!ref.local_file)
         return '';
     const base = `${readerPrefix}?paper=${encodeURIComponent(ref.local_file)}`;
-    const page = Number.isInteger(ref.page) && ref.page > 0 ? ref.page : 1;
-    const probe = String(ref.quote || ref.title || '').slice(0, 95);
-    return base + '&page=' + page + '&q=' + encodeURIComponent(probe);
+    const normalize = value => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const claim = normalize(quote);
+    const lines = Array.isArray(ref.lines) ? ref.lines : [ref];
+    const matches = lines.filter(line => {
+        const source = normalize(line.quote);
+        return Math.min(source.length, claim.length) >= 12 &&
+            (source.includes(claim) || claim.includes(source));
+    });
+    const hit = matches.length === 1 ? matches[0] : lines.length === 1 ? lines[0] : null;
+    if (!hit || !Number.isInteger(hit.page) || hit.page < 1)
+        return base;
+    return base + '&page=' + hit.page + '&q=' + encodeURIComponent(String(hit.quote || '').slice(0, 95));
 }
 
   },
@@ -1241,10 +1250,25 @@ table{border-collapse:collapse;border-block:2px solid #22374b;width:100%;margin:
             renderDraftProgress(step, 'running', msg, sec);
         }, 150);
         try {
+            const snapshot = JSON.stringify(doc);
+            const origin = JSON.parse(snapshot);
             const res = await (0, api_1.postD21Draft)({ idea: composed, filenames: [...doc.selectedFilenames] }, draftAbort.signal);
             stopDraftTimer();
             const elapsed = (performance.now() - draftStartMs) / 1000;
             renderDraftProgress(3, 'running', '正在校验返回引文编号并回填编辑器…', elapsed);
+            if (draftAbort.signal.aborted || !docs.some(d => d.id === origin.id)) {
+                renderDraftProgress(0, 'cancelled', '任务已取消或原文稿已删除，结果未写入。', elapsed);
+                return;
+            }
+            if (activeDocId !== origin.id || JSON.stringify(getActiveDoc()) !== snapshot) {
+                const now = Date.now();
+                docs.unshift({ ...origin, id: uid('doc'), title: origin.title + ' · 新起草',
+                    markdown: res.markdown, references: res.references || [], createdAt: now, updatedAt: now });
+                persistDocs('初稿已另存，请从文稿列表打开');
+                renderDocBar();
+                renderDraftProgress(3, 'ok', '原文稿已切换或编辑。初稿已另存，当前正文保持不变。', elapsed);
+                return;
+            }
             const cur = getActiveDoc();
             const replaceOk = !cur.markdown.trim() ||
                 cur.markdown.trim() === core_1.DEFAULT_TEMPLATE_MARKDOWN.trim() ||

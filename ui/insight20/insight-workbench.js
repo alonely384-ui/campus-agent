@@ -121,6 +121,7 @@
     root.setAttribute("aria-busy", String(on));
     for (const id of [
       "iwAnalyze",
+      "iwPickMany",
       "iwDemoLoad",
       "iwReloadDocuments",
       "iwHistoryLoad",
@@ -829,12 +830,32 @@
     }
     if ($("iwForce").checked) payload.force = true;
     saveDraft();
+    const groups = Math.ceil(payload.document_ids.length / 4);
+    if (groups > 1) {
+      if (!window.confirm("每 4 篇一批，最后汇总。此次最多调用模型 " + (groups + 1) +
+        " 次，按实际调用计费。已完成的批次会保留 24 小时，按相同条件继续可复用。是否生成？")) return;
+      payload.staged = true;
+    }
     await run("正在核对材料并生成研究路线，请保留此页。", async (signal) => {
-      const data = await api("/insight/analyze", {
-        method: "POST",
-        body: JSON.stringify(payload),
-        signal,
-      });
+      let data;
+      for (let i = 0; i <= groups; i++) {
+        if (signal.aborted) return;
+        try {
+          data = await api("/insight/analyze", {
+            method: "POST", body: JSON.stringify(payload), signal,
+          });
+        } catch (err) {
+          if (!payload.staged || signal.aborted || err.message.includes("保留")) throw err;
+          throw Error(err.message + " 已完成批次保留 24 小时，按相同条件再次生成可继续。");
+        }
+        if (data.status !== "progress") break;
+        if (!payload.staged || !data.task_key || i === groups)
+          throw Error("进度异常，已停止后续调用。");
+        payload.resume_key = data.task_key;
+        show("已保存 " + data.completed + "/" + data.groups + " 批，共 " +
+          data.papers + "/" + data.total + " 篇。" +
+          (data.completed === data.groups ? "正在汇总…" : "正在检索下一批…"));
+      }
       if (
         data.status === "invalid" ||
         data.valid === false ||

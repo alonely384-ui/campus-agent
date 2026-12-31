@@ -242,6 +242,20 @@ def install_writing(app, principal, nonce, data, call_model):
         if len(lookup) != len(refs):
             raise HTTPException(422, "参考文献编号重复")
         evidence, missing, alerts = [], [], []
+        # Do not assign shared or unsourced measurements to a particular paper.
+        for part in re.split(r"[。！？；\n]|(?<=\.)\s+", text):
+            if part.lstrip().startswith(("#", ">")):
+                continue
+            ids = list(dict.fromkeys(CITE.findall(part)))
+            claim = re.sub(r"^\s*\d+[.)、]\s*", "", CITE.sub("", part))
+            numbers = re.findall(r"\d+(?:\.\d+)?%?", claim)
+            if not numbers or len(ids) == 1:
+                continue
+            reason = "多篇合引，需逐篇确认数字归属" if ids else "数字缺少引用"
+            alerts.append(reason + "：" + "、".join(numbers[:5])[:80] + " " + " ".join(f"[{k}]" for k in ids[:5]))
+            if len(alerts) >= 10:
+                alerts.append("仅展示前 10 条合引或缺引提示")
+                break
         keys = list(dict.fromkeys(CITE.findall(text)))
         for key in keys[:20]:
             name = lookup.get(key)
