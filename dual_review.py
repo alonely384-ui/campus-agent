@@ -305,7 +305,11 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
         store.finish(history_id, "completed", answer, usage.get("DeepSeek", {}))
         calls.clear()
         yield event("delta", {"text":answer})
-        yield event("done", {"review_status":title, "call_id":history_id})
+        anchors = {}
+        for claim in result.verified_claims:
+            if f"[{claim.evidence_id}]" in answer and claim.quote:
+                anchors.setdefault(claim.evidence_id, []).append(claim.quote)
+        yield event("done", {"review_status":title, "call_id":history_id, "anchors":anchors})
     except HTTPException as exc:
         yield event("error", {"message":exc.detail})
     except Exception:

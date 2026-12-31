@@ -476,7 +476,7 @@
         '<span class="ev-badge">' + escapeHtml(it.source) + '</span>' +
         (isOpenable(it.source, it.page)
           ? '<a class="ev-open" target="_blank" rel="noopener" href="' +
-            escapeHtml(paperHref(it.source, it.page, it.text)) + '">打开原文</a>'
+            escapeHtml(paperHref(it.source, it.page, it.text, it.focus)) + '">打开原文</a>'
           : '<span class="ev-open ev-open--off" title="这条来自论文目录，不对应某一页 PDF，没有原文可跳">目录条目</span>') +
         '</div>' +
         '<div class="ev-text">' + escapeHtml(it.text) + '</div>';
@@ -535,9 +535,14 @@
   }
 
   /** 阅读页链接：paper 必带，page 只在有页码时带，hl=1 让阅读页把命中段落高亮。 */
-  function paperHref(source, page, text) {
+  function paperHref(source, page, text, focus) {
     var p = 'reader.html?paper=' + encodeURIComponent(source || '');
     if (page != null) p += '&page=' + encodeURIComponent(page);
+    if (Array.isArray(focus)) {
+      const spans = focus.filter(s => s && s.length <= 1200).slice(0,5);
+      if (!spans.length) return p;
+      return p + '&hl=1&exact=1' + spans.map(s=>'&q='+encodeURIComponent(s)).join('');
+    }
     p += '&hl=1';
     // 证据片段的前 60 个字给阅读页做兜底定位（页面本身不一定能按页精确命中段落）
     var needle = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 60);

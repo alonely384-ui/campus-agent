@@ -24,11 +24,30 @@
     const node = document.createElement('div');node.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
     node.textContent = text || '';chat.append(node);document.body.classList.add('has-conv');return node;
   }
-  function sources(node,items,id){
+  // Historical answers store chunks rather than the verified sentence.
+  // Prefer verbatim answer spans. For translated claims require a unique
+  // sentence with a shared technical term, never a chunk prefix.
+  function citationFocus(item,answer){
+    const text=(item.quote||'').replace(/\s+/g,' ').trim();
+    const matches=[];
+    for(const m of answer.matchAll(/\[(E\d+)\]/g)){
+      if(m[1]!==item.id)continue;
+      const claim=answer.slice(0,m.index).replace(/^【结论】[^\n]*\n/,'').split(/】|\[E\d+\]（[^）]*）/).pop().trim().replace(/\s+/g,' ');
+      const tokens=claim.match(/[A-Za-z][\w-]{4,}/g)||[];
+      const sentences=text.split(/(?<=[.!?。！？])\s+/);
+      if(claim.length>=16 && text.includes(claim))matches.push(claim);
+      else for(const term of tokens){
+        const hits=sentences.filter(s=>s.toLowerCase().includes(term.toLowerCase()) && !s.includes('@'));
+        if(hits.length===1 && hits[0].length>=24){matches.push(hits[0]);break}
+      }
+    }
+    return [...new Set(matches)].slice(0,5);
+  }
+  function sources(node,items,id,answer='',anchors={}){
     if(!items.length)return;
     const doc=documents.find(d=>(d.document_id||d.id)===id);
     const source=doc?.reader_filename||(doc?.public?doc.filename:id+'.pdf');
-    ProvincialCore.renderEvidence(node,items.map((e,i)=>({...e,rank:i+1,text:e.quote||'',source,channels:e.channels||['原文']})));
+    ProvincialCore.renderEvidence(node,items.map((e,i)=>({...e,rank:i+1,focus:anchors[e.id] || (/\[E\d+\]/.test(answer)?citationFocus(e,answer):undefined),text:e.quote||'',source,channels:e.channels||['原文']})));
     if(!doc?.public)node.querySelectorAll('a.ev-open').forEach(a=>a.href+='&document='+encodeURIComponent(id));
   }
   function busy(on) {
@@ -65,7 +84,7 @@
       chat.replaceChildren();select.value = String(data.document_id || id);
       for (const row of data.history) {
         message('user',row.question || '');const node = message('assistant','');ProvincialCore.renderAnswer(node,row.answer||'');
-        sources(node,row.evidence||[],id);
+        sources(node,row.evidence||[],id,row.answer||'');
       }
       show(data.history.length ? '已恢复上次对话' : '试着问「主要内容讲了什么」或「实验如何验证结论」');
     } catch (error) { show(error.message); } finally { restoring = false;busy(false); }
@@ -110,7 +129,7 @@
         if(event==='done'){
           completed=terminal=true;
           if(data.greeting){stream.stop();node.textContent=answer;show('可以继续提问');node.scrollIntoView({block:'nearest'});return;}
-          stream.finish();stream.foldRoles(roles,roleStatus);sources(node,proof,select.value);
+          stream.finish();stream.foldRoles(roles,roleStatus);sources(node,proof,select.value,answer,data.anchors);
           show(data.review_status || (data.greeting?'可以继续提问':data.cached?'依据本篇精华卡与首页摘要':data.truncated?'已达到回答长度上限':'研读完成'));
           node.scrollIntoView({block:'start'});
         }

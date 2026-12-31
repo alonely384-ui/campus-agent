@@ -1169,8 +1169,7 @@ async function openPaper(filename, page) {
     ? (() => {
         const key = `${filename}:${targetHint}:${state.claim.text}`;
         if (!ocrEvidenceRequests.has(key)) {
-          ocrEvidenceRequests.set(key, fetch(`/paper/${encodeURIComponent(filename)}/claim-locate?page=${targetHint}&q=${encodeURIComponent(state.claim.text)}`)
-            .then(r => r.ok ? r.json() : null).catch(() => null));
+          ocrEvidenceRequests.set(key, locateClaim(filename,targetHint,state.claim.text));
         }
         return ocrEvidenceRequests.get(key);
       })()
@@ -1237,7 +1236,7 @@ async function openPaper(filename, page) {
           box.style.height = `${Math.max(4, ((r[3] - r[1]) / pageH) * dispH + 4)}px`;
           layer.appendChild(box);
         }
-        if(START_HL) mergeClaimOutline(layer);
+        if(START_HL && qs.get("exact") !== "1") mergeClaimOutline(layer);
         holder.appendChild(layer);
         const firstBox = layer.querySelector('.claimBox');
         if (firstBox && state.claim.pendingScroll && !state.claim.userScrolled) {
@@ -2199,6 +2198,16 @@ async function paintClaimText(pageNo) {
 }
 
 const ocrEvidenceRequests = new Map();
+async function locateClaim(filename, pageNo, text) {
+  const strict = qs.get('exact') === '1';
+  const queries = strict ? [...new Set(qs.getAll('q'))].slice(0,5) : [text];
+  const results = await Promise.all(queries.map(q =>
+    fetch('/paper/'+encodeURIComponent(filename)+'/claim-locate?page='+pageNo+(strict?'&exact=1':'')+'&q='+encodeURIComponent(q))
+      .then(r=>r.ok?r.json():null).catch(()=>null)));
+  if (!strict) return results[0];
+  const valid=results.filter(r=>r?.found && r.page===pageNo && r.method==='pdf_lines');
+  return {found:valid.length>0,page:pageNo,rects:valid.flatMap(r=>r.rects||[])};
+}
 function mergeClaimOutline(layer) {
   // One outline for the evidence block; retain every matched line inside it.
   const boxes = [...layer.querySelectorAll('.claimBox')];
@@ -2217,8 +2226,7 @@ async function paintEvidenceLocation(pageNo, holder) {
   // scans use OCR line coordinates from the same endpoint.
   const key = `${PAPER}:${pageNo}:${state.claim.text}`;
   if (!ocrEvidenceRequests.has(key)) {
-    ocrEvidenceRequests.set(key, fetch(`/paper/${encodeURIComponent(PAPER)}/claim-locate?page=${pageNo}&q=${encodeURIComponent(state.claim.text)}`)
-      .then(r => r.ok ? r.json() : null).catch(() => null));
+    ocrEvidenceRequests.set(key, locateClaim(PAPER,pageNo,state.claim.text));
   }
   const located = await ocrEvidenceRequests.get(key);
   const liveHolder = pagesEl.querySelector(`.page[data-page="${pageNo}"]`) || holder;
@@ -2246,7 +2254,7 @@ async function paintEvidenceLocation(pageNo, holder) {
     layer.appendChild(box);
   }
   if (!layer.firstChild) return false;
-  mergeClaimOutline(layer);
+  if (qs.get("exact") !== "1") mergeClaimOutline(layer);
   liveHolder.appendChild(layer);
   claimLocationEl.hidden = true;
   state.claim.box = layer.querySelector('.claimBox');

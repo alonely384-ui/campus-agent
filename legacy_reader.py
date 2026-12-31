@@ -75,6 +75,34 @@ def _line_blocks(page):
     return blocks
 
 
+def _exact_span(page, quote):
+    """Return only glyphs in a unique excerpt, grouped by PDF line."""
+    needle = _norm(quote)
+    if not _is_valid_quote(quote, needle):
+        return []
+    chars, positions = [], []
+    for block in page.get_text("rawdict", flags=0).get("blocks", []):
+        for line in block.get("lines", []):
+            for span in line["spans"]:
+                for glyph in span["chars"]:
+                    for char in _norm(glyph["c"]):
+                        chars.append(char)
+                        positions.append((line, glyph["bbox"]))
+    hay = "".join(chars)
+    start = hay.find(needle)
+    if start < 0 or hay.find(needle, start + 1) >= 0:
+        return []
+    rects, last = [], None
+    for line, (x, y, x2, y2) in positions[start:start + len(needle)]:
+        if last is not line:
+            rects.append([x,y,x2,y2])
+            last = line
+        else:
+            a,b,c,d = rects[-1]
+            rects[-1] = [min(x,a),min(y,b),max(x2,c),max(y2,d)]
+    return rects
+
+
 def _exact_page(page, quote: str):
     needle = _norm(quote)
     if not _is_valid_quote(quote, needle):
@@ -254,6 +282,9 @@ def install_legacy_reader(app, svc, origin: str):
             if page is not None:
                 if not 1 <= page <= len(doc):
                     raise HTTPException(404, "页码超出范围")
+                if request.query_params.get("exact") == "1":
+                    rects = _exact_span(doc[page - 1], query)
+                    return {"found": bool(rects), "page": page, "rects": rects, "method": "pdf_lines"}
                 rects = _exact_page(doc[page - 1], query)
                 if rects:
                     return {"found": True, "page": page, "rects": rects, "method": "pdf_lines"}
