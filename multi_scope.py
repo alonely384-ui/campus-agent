@@ -146,7 +146,9 @@ class SelectionGuard:
                 with pymupdf.open(stream=raw, filetype="pdf") as pdf:
                     if pdf.needs_pass or not pdf.is_pdf:
                         raise ValueError("unreadable PDF")
-                    pages = tuple(page.get_text("text") for page in pdf)
+                    from pdf_index import read_index
+                    ocr = {} if document_id in self.library else read_index(self.folder/(document_id+".pdf"),digest)
+                    pages = tuple(ocr.get(str(page.number),{}).get("text") or page.get_text("text") for page in pdf)
             except Exception:
                 _fail(422, "document_unreadable", "所选材料有无法解析的PDF，请重新上传可读原文")
             if not any(page.strip() for page in pages):
@@ -259,5 +261,7 @@ def install_selection_guard(app, svc, origin: str, storage: str | Path | None = 
             payload.update(guard.retrieve(scope, body.question))
         return payload
 
+    from research_plan import install
+    install(router, guard)
     app.include_router(router)
     return guard

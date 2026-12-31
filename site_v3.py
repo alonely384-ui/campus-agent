@@ -10,7 +10,8 @@ origin=os.environ.get('HJ_ORIGIN','https://research-agent.top')
 svc=AccountService(db)
 cookie='hj3_sid'
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
-with sqlite3.connect(db) as c:
+from contextlib import closing
+with closing(sqlite3.connect(db)) as c, c:
  c.executescript("""
  CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY, used INTEGER);
  CREATE TABLE IF NOT EXISTS emails(email TEXT PRIMARY KEY, name TEXT NOT NULL);

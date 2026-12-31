@@ -75,6 +75,22 @@ def _line_blocks(page):
     return blocks
 
 
+def _ocr_span(words, query):
+    needle = _norm(query)
+    hay = "".join(_norm(w[4]) for w in words)
+    start = hay.find(needle)
+    if not _is_valid_quote(query, needle) or start < 0 or hay.find(needle,start+1) >= 0:
+        return []
+    rects = []
+    pos = 0
+    for word in words:
+        end = pos + len(_norm(word[4]))
+        if end > start and pos < start + len(needle):
+            rects.append(word[:4])
+        pos = end
+    return rects
+
+
 def _exact_span(page, quote):
     """Return only glyphs in a unique excerpt, grouped by PDF line."""
     needle = _norm(quote)
@@ -282,6 +298,11 @@ def install_legacy_reader(app, svc, origin: str):
             if page is not None:
                 if not 1 <= page <= len(doc):
                     raise HTTPException(404, "页码超出范围")
+                from pdf_index import read_index
+                scan = read_index(path).get(str(page - 1))
+                if scan:
+                    rects = _ocr_span(scan["words"],query)
+                    return {"found":bool(rects),"page":page,"rects":rects,"method":"ocr_words"}
                 if request.query_params.get("exact") == "1":
                     rects = _exact_span(doc[page - 1], query)
                     return {"found": bool(rects), "page": page, "rects": rects, "method": "pdf_lines"}

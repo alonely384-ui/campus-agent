@@ -61,7 +61,7 @@ def summary(card, chunks):
             "\n\n【下一步】可以继续问：作者如何验证这个方法？", evidence)
 
 
-async def single_response(body, path, entry, owner, previous, store, event, extract):
+async def single_response(body, path, entry, owner, previous, store, event, extract, *, allow_remote=True):
     q = body.question.strip()
     if GREETING.fullmatch(q):
         async def greet():
@@ -93,6 +93,8 @@ async def single_response(body, path, entry, owner, previous, store, event, extr
             return StreamingResponse(cached(),media_type="text/event-stream")
     if body.preview_only:
         raise HTTPException(409,"此问题需要模型研读")
+    if not allow_remote:
+        return None
     history = []
     for row in previous[-3:]:
         history.extend([dict(role="user",content=row["question"]),dict(role="assistant",content=row["answer"][:4000])])

@@ -73,6 +73,10 @@ PAPER_NAMES = ("1706.03762v7.pdf", "2106.09685v2.pdf", "2305.14314v1.pdf")
 
 
 def _find_papers_dir() -> Path | None:
+    import os
+    custom = os.getenv("HJ_TEST_PAPERS")
+    if custom and (Path(custom)/PAPER_NAMES[0]).is_file():
+        return Path(custom)
     here = Path(__file__).resolve().parent
     for parent in [here, *here.parents]:
         for candidate in (

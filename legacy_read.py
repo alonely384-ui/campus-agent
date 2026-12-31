@@ -88,12 +88,13 @@ def install_legacy_read(app,svc,origin):
         u=user(r)
         can_upload=bool(u.user_id and not u.is_guest)
         return dict(runtime="public",user_role=u.role,can_upload=can_upload,can_delete=False,
-            can_manage_versions=False,trash_enabled=False,max_file_mb=20,max_batch_files=5,
+            can_manage_versions=False,trash_enabled=False,max_file_mb=32,max_batch_files=5,
             personal_upload_url="/v3/ui/reading.html#upload")
     @app.get("/papers/ocr-status")
     def ocr(r:Request):
         user(r)
-        return {"enabled":False,"jobs":{},"message":"当前发布未启用后台OCR队列，扫描PDF需另行识别"}
+        configured=bool(os.environ.get("TESSDATA_PREFIX"))
+        return {"enabled":configured,"jobs":{},"message":"上传时识别无文本图像页（最多60页）" if configured else "未配置本地 OCR 语言包；扫描件暂不能检索"}
     @app.get("/local-study/status")
     def local(r:Request):
         user(r)

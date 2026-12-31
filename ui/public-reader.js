@@ -46,7 +46,7 @@ window.PublicReader = (() => {
   }
   async function upload(file) {
     if (!file || !file.size) throw Error('请选择非空 PDF 文件');
-    if (file.size > 20 * 1024 * 1024) throw Error('PDF 文件不能超过 20 MiB');
+    if (file.size > 32 * 1024 * 1024) throw Error('PDF 文件不能超过 32 MiB');
     if (!/\.pdf$/i.test(file.name)) throw Error('请选择 PDF 文件');
     if (!window.hjLogin?.session || window.hjLogin.guest) throw Error('请使用注册账户登录后上传');
     const response = await fetch(apiBase + '/documents/upload', {

@@ -4,9 +4,13 @@
 
 **面向科研文献的智能研读与写作工作台**
 
-[在线体验](https://research-agent.top/v3/) · [快速开始](#快速开始) · [技术文档](DUAL_REVIEW.md) · [下载源码](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-v3.zip)
+[V3 在线体验](https://research-agent.top/v3/) · [快速开始](#快速开始) · [技术文档](DUAL_REVIEW.md) · [下载源码](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-next.zip)
 
 </div>
+
+> **Next 开发版**　[架构与实测](docs/NEXT.md) · [40 题评测](evaluation/questions.txt) · [稳定版](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3)
+>
+> 上传相同 PDF 时复用个人库记录，保留不同版本。可为扫描页建立本地 OCR 索引，批量上传论文生成引用星图，或从多篇研读进入 Transformer 方向探索。在线体验仍运行 V3。
 
 衡简把论文检索、双语阅读、跨篇分析与学术写作放在同一工作台。研究者可以从一篇论文出发，沿引用关系扩展阅读范围，将不同工作的实验条件放在一起比较，再把核对过的结论和出处写进综述。
 
@@ -109,7 +113,7 @@
 
 ## 快速开始
 
-[下载 V3 ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-v3.zip)，完整解压后进入含 `run_demo.py` 的目录。使用 Python 3.11 或 3.12，在 Windows PowerShell 运行以下命令。
+[下载 Next ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-next.zip)，完整解压后进入含 `run_demo.py` 的目录。使用 Python 3.11 或 3.12，在 Windows PowerShell 运行以下命令。
 
 ~~~powershell
 python -m venv .venv

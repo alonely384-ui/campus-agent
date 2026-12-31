@@ -58,7 +58,13 @@ class E5:
             else:
                 missing[key] = text
         from retrieval_runtime import cache
+        disk_candidates = tuple(missing)
         cache(missing,found)
+        for key in disk_candidates:
+            if key in found:
+                self.cache[key] = found[key].copy()
+                if len(self.cache)>2048:
+                    self.cache.popitem(last=False)
         pending = sorted(missing, key=lambda k:len(missing[k]))
         for start in range(0,len(pending),4):
             batch = pending[start:start+4]

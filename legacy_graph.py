@@ -19,7 +19,7 @@ def install_legacy_graph(app, svc, origin, snapshot):
             raise HTTPException(401, "请先登录")
         return user
 
-    def compute_subgraph(filenames):
+    def compute_subgraph(filenames, nodes=nodes, edges=edges):
         wanted = set(filenames)
         selected = []
         for node in nodes:
@@ -64,7 +64,7 @@ def install_legacy_graph(app, svc, origin, snapshot):
                         depth[neighbor] = depth[current] + 1
                         queue.append(neighbor)
         out_nodes = []
-        out_edges = [{"source": str(e["source"]), "target": str(e["target"]),
+        out_edges = [{**{k:e[k] for k in ("reference_page","reference_title","source_file","kind") if k in e}, "source": str(e["source"]), "target": str(e["target"]),
                       "match_method": e.get("match_method", "")} for e in subedges]
         for node in selected:
             nid = str(node["id"])
@@ -102,9 +102,35 @@ def install_legacy_graph(app, svc, origin, snapshot):
         return result
 
     @app.post("/graph/local/upload")
-    def graph_local_upload(request: Request):
-        principal(request)
-        return JSONResponse(
-            {"detail": "当前公开版仅支持从库内论文生成局域图谱，临时上传 PDF 解析暂未开放", "code": "local_upload_disabled"},
-            status_code=503,
-        )
+    async def graph_local_upload(request: Request):
+        from starlette.concurrency import run_in_threadpool
+        from batch_graph import extract, inspect_pdf
+        from pdf_documents import MAX_PDF_BYTES
+        user=principal(request)
+        if not user.user_id or user.is_guest or request.headers.get("origin") != origin:
+            raise HTTPException(403,"请登录后从本站上传")
+        length=request.headers.get("content-length","")
+        if not length.isdigit() or int(length)>96*1024**2:
+            raise HTTPException(413,"请将本批请求控制在 96 MiB 内")
+        async with lock:
+            async with request.form(max_files=20,max_fields=1) as form:
+                files=form.getlist("files")
+                if not 2<=len(files)<=20:
+                    raise HTTPException(422,"请选择 2–20 篇 PDF")
+                entries=[]
+                names=set()
+                for file in files:
+                    name=getattr(file,"filename","") or ""
+                    if not name.lower().endswith(".pdf") or len(name)>255 or name in names:
+                        raise HTTPException(422,"请输入文件名不同的 PDF")
+                    names.add(name)
+                    if file.size>MAX_PDF_BYTES:
+                        raise HTTPException(413,"单篇上限 32 MiB")
+                    entries.append(await run_in_threadpool(inspect_pdf,name,await file.read()))
+            batch,confirmed,pending=await run_in_threadpool(extract,entries)
+            result=compute_subgraph(names,batch,confirmed)
+            result["pending"]=pending
+            return result
+
+    import asyncio
+    lock=asyncio.Semaphore(1)

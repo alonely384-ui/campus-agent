@@ -245,7 +245,8 @@
   function sourceLink(parent, source) {
     const url = new URL("reader.html", location.href);
     const paper = state.documents.find(row => row.document_id === source.document_id);
-    url.search = new URLSearchParams({paper: paper?.reader_filename || source.document_id + ".pdf", page: String(source.page), q: source.quote, strictPage: "1", hl: "1"});
+    url.search = new URLSearchParams({paper: paper?.reader_filename || source.document_id + ".pdf", page: String(source.page),
+      ...(source.quote && source.quote.length<=600 ? {q:source.quote,exact:"1",strictPage:"1",hl:"1"} : {})});
     if (!paper?.public) url.searchParams.set("document",source.document_id);
     const link = add("a", parent, source.title + " · PDF第" + source.page + "页 · " + source.id);
     link.href = url.href;
@@ -285,7 +286,7 @@
         add("p", td, cell.value);
         if (cell.condition) add("small", td, "条件原文：" + cell.condition);
         for (const source of cell.evidence) {
-          sourceLink(td, source);
+          sourceLink(td, {...source,quote: cell.value && source.quote.replace(/\s+/g," ").includes(cell.value.replace(/\s+/g," ")) ? cell.value : source.quote});
           const details = add("details", td);
           add("summary", details, "查看支持原句");
           add("blockquote", details, source.quote);
@@ -454,6 +455,58 @@
     panel.innerHTML =
       '<div class="s90-multi-heading"><h2>多篇问答</h2><span id="s90MultiCount">0 / 8</span><a href="reading.html#upload">去上传 PDF ↗</a><button type="button" id="s90MultiRefresh">刷新材料</button><button type="button" id="s90MultiHistory">恢复本组历史</button></div><div id="s90MultiSelected" class="s90-multi-chips"></div><details id="s90MultiPicker" open><summary>从文献库选择论文</summary><input id="s90MultiSearch" type="search" aria-label="搜索多篇材料" placeholder="搜索标题或文件名"><div id="s90MultiDocuments" class="s90-multi-documents"></div></details><label class="s90-multi-check"><input id="s90MultiMatrix" type="checkbox">同时生成逐项对比表</label><label class="s90-comparison-controls">比较维度 <select id="s90ComparisonPreset"><option value="auto">按问题自动确定</option><option value="architecture">架构演进</option><option value="experiment">实验条件与结果</option><option value="custom">自定义</option></select></label><input id="s90ComparisonDimensions" hidden placeholder="例如：参数规模，上下文长度" aria-label="自定义比较维度"><div class="s90-comparison-examples"><button type="button" data-qa="这几篇论文主要讲了什么？">逐篇概述</button><button type="button" data-qa="它们的方法有什么区别？">方法区别</button><button type="button" data-question="比较所选论文的参数规模与上下文长度。">参数与上下文</button><button type="button" data-question="比较所选论文的架构组成与LayerNorm位置变化。">架构与归一化</button><button type="button" data-question="核查各篇的训练硬件、数据集和指标，说明哪些条件需核对后才能比较。">实验条件</button></div><div id="s90MultiMatrixPreview" hidden></div><p id="s90MultiStatus" role="status" aria-live="polite">请选择 2–8 篇文本就绪的论文，建议先选3篇。</p>';
     mode.after(panel);
+    const research = add("button",panel.querySelector(".s90-comparison-examples"),"探索 Transformer 改进方向");
+    research.type="button";
+    research.id="exploreSelected";
+    research.onclick=async()=>{
+      if(controller) return;
+      const ids=selected().map(row=>row.document_id);
+      if(ids.length<2) return status("请先选择 2–8 篇论文");
+      const question=byId("q").value.trim() || "找出 Transformer 后续改进方向，并提供可核实的出处";
+      controller=new AbortController();
+      busy(true);
+      node("user",question);
+      const result=node("bot","");
+      try {
+        const response=await post("/study/selection/research",{question,document_ids:ids},controller.signal);
+        const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer="",finished=false;
+        const names=Object.fromEntries(selected().map(r=>[r.document_id,r.title||r.filename]));
+        while(true){
+          const chunk=await reader.read();
+          if(chunk.done) break;
+          buffer+=chunk.value;
+          const lines=buffer.split("\n");
+          buffer=lines.pop();
+          for(const line of lines){
+            if(!line) continue;
+            const data=JSON.parse(line);
+            if(data.error) throw Error(data.error);
+            status(data.step);
+            add("small",result,data.step+" · "+data.count+"　");
+            if(!data.findings) continue;
+            finished=true;
+            add("p",result,data.warning);
+            if(data.status==="insufficient") add("p",result,"可用材料不足以跨篇比较");
+            for(const t of data.comparison||[]) add("p",result,t.topic+" · "+t.count+" 篇可对读"+(t.mixed?"，原文有不同倾向，请核对实验条件":""));
+            for(const [i,src] of data.findings.entries()){
+              add("h4",result,src.topic+" · "+src.title);
+              add("blockquote",result,src.quote);
+              sourceLink(result,{...src,id:"R"+(i+1)});
+            }
+            if(data.missing.length) add("p",result,"未找到相关原句："+data.missing.join("、"));
+            if(data.graph.length){
+              const details=add("details",result,"");
+              add("summary",details,"文后引用关系 · "+data.graph.length);
+              for(const e of data.graph)sourceLink(details,{title:names[e.from]+" → "+names[e.to],document_id:e.from,page:e.page,quote:"",id:"参考文献"});
+            }
+          }
+        }
+        result.scrollIntoView({block:"start"});
+        status(finished?"已完成原文回查 · 请核对实验条件":"任务中断，未完成回查");
+      }catch(e){status(e.name==="AbortError"?"任务已停止":e.message)}
+      finally{controller=null;busy(false)}
+    };
     ready = true;
     try {
       const saved = JSON.parse(localStorage.getItem(key) || "{}");

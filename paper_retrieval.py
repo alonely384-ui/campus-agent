@@ -22,7 +22,7 @@ SECTIONS = [
     (r"参考文献|references", r"references|bibliography|参考文献"),
 ]
 HEADINGS = [re.compile(r"^(?:\d+(?:\.\d+)*\.?\s+)?(?:" + h + r")\s*[:：]?$", re.I) for _, h in SECTIONS]
-ALIASES = {"消融":"ablation", "硬件":"hardware gpu", "规模":"size parameters", "上下文":"context length",
+ALIASES = {"前馈":"feed-forward inner layer dimensionality", "内层维度":"inner layer dimensionality", "d_ff":"dff feed-forward", "消融":"ablation", "硬件":"hardware gpu", "规模":"size parameters", "上下文":"context length",
            "数据集":"dataset", "归一化":"normalization layernorm", "指标":"metrics", "准确率":"accuracy",
            "性能":"performance", "优化器":"optimizer", "学习率":"learning rate", "损失":"loss",
            "架构":"architecture", "方法":"method", "创新":"propose", "区别":"method", "评估":"evaluation",

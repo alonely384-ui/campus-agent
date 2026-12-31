@@ -154,9 +154,9 @@
     const file = el('cloudPdf').files[0];if (!file) return;
     busy(true);show('正在上传 PDF…');
     try {
-      if (!file.size || file.size > 20*1024*1024 || !/\.pdf$/i.test(file.name)) throw Error('请选择不超过 20 MiB 的非空 PDF');
+      if (!file.size || file.size > 32*1024*1024 || !/\.pdf$/i.test(file.name)) throw Error('请选择不超过 32 MiB 的非空 PDF');
       const result = await json('/documents/upload', {method:'POST',headers:{'Content-Type':'application/pdf','X-Workspace':window.hjLogin?.session || '','X-Filename':encodeURIComponent(file.name)},body:file});
-      await loadDocuments(String(result.id));await loadHistory();currentSession = null;chat.replaceChildren();show('上传完成，已选择论文');
+      await loadDocuments(String(result.id));await loadHistory();currentSession = null;chat.replaceChildren();show((result.duplicate?'已在个人库中，复用原文':result.related?.length?'发现可能的其他版本，已独立保存':'上传完成，已选择论文')+(['native','indexed'].includes(result.ocr)?'':' · 存在未识别页面'));
     } catch (error) { show(error.message); } finally { busy(false);el('cloudPdf').value = ''; }
   };
   // Handle before the release account gate and legacy send/upload handlers.

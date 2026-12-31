@@ -35,7 +35,8 @@ def test_damaged_model_and_manual_disable(tmp_path,monkeypatch):
 
 
 @pytest.mark.skipif(not os.getenv("HJ_EMBED_DIR"),reason="local E5 assets not configured")
-def test_real_cross_language_api():
+def test_real_cross_language_api(monkeypatch):
+    monkeypatch.delenv("HJ_RERANK_DIR",raising=False)
     import test_dual_api
     from test_legacy_rag_bridge import _find_papers_dir
     from local_e5 import _load

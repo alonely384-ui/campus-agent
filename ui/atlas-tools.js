@@ -133,7 +133,7 @@ async function showEvidence(i, j) {
   from.textContent = N[i][0] + " → " + N[j][0];
   let info = document.createElement("p");
   info.textContent =
-    { title_exact: "题名一致", title_fuzzy: "题名近似，建议核验", arxiv: "arXiv 编号匹配" }[
+    { manual:"已人工确认", title_exact: "题名一致", title_fuzzy: "题名近似，建议核验", arxiv: "arXiv 编号匹配" }[
       e.match_method
     ] || "引用记录";
   let raw = document.createElement("blockquote");
@@ -307,9 +307,37 @@ async function submitBatch(files, chosen) {
       });
     if (!data.nodes?.length) throw Error("未生成有效节点");
     originals = files;
+    document.getElementById("pendingEdges")?.remove();
     batchNames = names;
     records = data.nodes;
     switchScope(data, files.length ? "临时上传" : "库内勾选", chosen);
+    if (data.pending?.length) {
+      const review=document.createElement("details"), heading=document.createElement("summary");
+      review.id="pendingEdges";
+      heading.textContent="待确认引用 · "+data.pending.length+" 条近似匹配";
+      review.append(heading);
+      for (const edge of data.pending) {
+        const row=document.createElement("div"), btn=document.createElement("button");
+        row.dataset.file=edge.source_file;
+        row.dataset.page=edge.reference_page;
+        row.append(readingLink(edge.source_file,"核对第 "+edge.reference_page+" 页",edge.reference_page),
+          " → "+data.nodes[Number(edge.target)].title+" · "+edge.reference_title);
+        btn.textContent="确认引用";
+        btn.onclick=()=>{
+          if (records !== data.nodes) return;
+          data.edges.push({...edge,match_method:"manual"});
+          row.remove();
+          switchScope(data,"临时上传",[]);
+          for (const other of review.querySelectorAll("[data-file]"))
+            other.querySelector("a").href=readerURL(other.dataset.file,Number(other.dataset.page));
+          heading.textContent='待确认引用 · '+(review.childElementCount-1)+' 条近似匹配';
+          if(review.childElementCount===1) review.remove();
+        };
+        row.append(btn);
+        review.append(row);
+      }
+      get("starBoard").before(review);
+    }
     get("picker").close();
     get("pdfs").value = "";
     note.textContent = "";
@@ -347,6 +375,7 @@ get("upload").onclick = () => {
   else get("uploadNote").textContent = "请先选择文件";
 };
 get("allScope").onclick = () => {
+  document.getElementById("pendingEdges")?.remove();
   if (!saved.N.length) {
     get("openScope").click();
     return;

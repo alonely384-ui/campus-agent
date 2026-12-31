@@ -6,6 +6,8 @@ X-Filename. The caller supplies the existing AccountService and public paths.
 from __future__ import annotations
 
 import hashlib
+import json
+import pdf_index
 import hmac
 import os
 import re
@@ -23,7 +25,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
-MAX_PDF_BYTES = 20 * 1024 * 1024
+MAX_PDF_BYTES = 32 * 1024 * 1024
 COOKIE = "hj3_sid"
 
 
@@ -79,6 +81,8 @@ def create_pdf_router(
             size INTEGER NOT NULL, pages INTEGER NOT NULL, sha256 TEXT NOT NULL,
             created_at INTEGER NOT NULL)""")
         conn.execute("CREATE INDEX IF NOT EXISTS reader2_owner ON reader2_documents(owner)")
+        conn.execute("CREATE INDEX IF NOT EXISTS reader2_digest ON reader2_documents(owner,sha256)")
+        conn.execute("CREATE TABLE IF NOT EXISTS pdf_profiles(id TEXT PRIMARY KEY, profile TEXT NOT NULL)")
     router = APIRouter(prefix="/documents", tags=["documents"])
 
     def principal(request: Request):
@@ -100,6 +104,8 @@ def create_pdf_router(
 
     def persist(path: Path, owner: int, filename: str, size: int, digest: str) -> dict:
         pages = _validate_pdf(path)
+        profile = pdf_index.fingerprint(path, filename)
+        candidates = []
         document_id = secrets.token_hex(16)
         final = objects / (document_id + ".pdf")
         try:
@@ -116,6 +122,20 @@ def create_pdf_router(
             raise
         try:
             with closing(sqlite3.connect(database)) as conn, conn:
+                conn.execute("BEGIN IMMEDIATE")
+                for old, name in conn.execute("SELECT id,filename FROM reader2_documents WHERE owner=? AND sha256=?", (owner,digest)):
+                    existing = objects / (old + ".pdf")
+                    if existing.is_file() and not existing.is_symlink() and hashlib.sha256(existing.read_bytes()).hexdigest() == digest:
+                        final.unlink()
+                        return {"id":old, "filename":name, "size":size, "pages":pages, "sha256":digest,
+                                "duplicate":True, "version":profile["version"], "_blank":profile["blank"],
+                                "download_url":f"/documents/{old}/download"}
+                for old, raw in conn.execute("SELECT d.id,p.profile FROM reader2_documents d JOIN pdf_profiles p ON d.id=p.id WHERE d.owner=?", (owner,)):
+                    other = json.loads(raw)
+                    relation = pdf_index.related(profile, other)
+                    if relation:
+                        candidates.append(dict(relation, id=old, version=other["version"]))
+                conn.execute("INSERT INTO pdf_profiles VALUES(?,?)",(document_id,json.dumps(profile)))
                 conn.execute("INSERT INTO reader2_documents VALUES(?,?,?,?,?,?,?)", (
                     document_id, owner, filename, size, pages, digest, int(time.time()),
                 ))
@@ -123,7 +143,8 @@ def create_pdf_router(
             final.unlink(missing_ok=True)
             raise
         return {"id": document_id, "filename": filename, "size": size,
-                "pages": pages, "sha256": digest,
+                "pages": pages, "sha256": digest, "duplicate":False, "related": candidates[:10],
+                "version":profile["version"], "_blank":profile["blank"],
                 "download_url": f"/documents/{document_id}/download"}
 
     @router.post("/upload", status_code=201)
@@ -136,7 +157,7 @@ def create_pdf_router(
             if not length.isdecimal():
                 raise HTTPException(400, "文件长度无效")
             if int(length) > MAX_PDF_BYTES:
-                raise HTTPException(413, "文件不能超过 20 MiB")
+                raise HTTPException(413, "文件不能超过 32 MiB")
         size = 0
         digest = hashlib.sha256()
         descriptor, temporary = tempfile.mkstemp(prefix="upload-", suffix=".part", dir=objects)
@@ -146,7 +167,7 @@ def create_pdf_router(
                 async for chunk in request.stream():
                     size += len(chunk)
                     if size > MAX_PDF_BYTES:
-                        raise HTTPException(413, "文件不能超过 20 MiB")
+                        raise HTTPException(413, "文件不能超过 32 MiB")
                     digest.update(chunk)
                     await run_in_threadpool(stream.write, chunk)
             if not size:
@@ -155,7 +176,9 @@ def create_pdf_router(
                 persist, path, owner, _filename(request.headers.get("x-filename", "document.pdf")),
                 size, digest.hexdigest(),
             )
-            if os.getenv("HJ_EMBED_DIR"):
+            result["ocr"] = await run_in_threadpool(pdf_index.recognize, objects/(result["id"]+".pdf"),
+                                                        result.pop("_blank"), result["sha256"])
+            if os.getenv("HJ_EMBED_DIR") and not result["duplicate"]:
                 from retrieval_runtime import schedule
                 schedule(objects/(result["id"]+".pdf"))
             result["download_url"] = str(request.scope.get("root_path", "")).rstrip("/") + result["download_url"]

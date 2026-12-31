@@ -283,7 +283,10 @@ def install_multi_study(app, svc, origin: str):
                 item["partial"] = item["matrix"]["partial"]
         return {"selection_id": key, "document_ids": list(scope.document_ids), "history": items}
 
+    from study_trace import traced, attempt
+
     @router.post("/ask-multiple")
+    @traced
     async def ask(body: MultipleQuestion, request: Request):
         comparison_format = "matrix" if body.dual_review and body.comparison else _resolved_comparison_format(body)
         structured = body.comparison and comparison_format == "matrix"
@@ -294,6 +297,7 @@ def install_multi_study(app, svc, origin: str):
         if not structured and (body.comparison_dimensions or body.comparison_preset != "auto" or comparison_format == "matrix"):
             raise HTTPException(422, {"code": "comparison_required", "message": "请启用结构化对比后设置比较维度"})
         scope = await run_in_threadpool(guard.select, request, body.document_ids)
+        request.state.study_versions = [d.version_hash for d in scope.documents]
         max_tokens = _matrix_max_tokens(len(scope.document_ids) * len(dimensions)) if structured else MAX_ANSWER_TOKENS
         if not body.comparison:
             from provincial import GREETING
@@ -382,6 +386,7 @@ def install_multi_study(app, svc, origin: str):
                            "max_tokens": max_tokens, "stream_options": {"include_usage": True}}
                 done = False
                 finish_reason = None
+                attempt(model)
                 async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10), follow_redirects=False) as client:
                     async with client.stream("POST", url, headers={"Authorization": "Bearer " + key}, json=payload) as response:
                         response.raise_for_status()
