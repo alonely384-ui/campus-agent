@@ -248,12 +248,17 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
             f"{c.statement} [{c.evidence_id}]（PDF 第 {c.page} 页，{c.model}）"
             for c in result.verified_claims]
         notes = []
-        for dispute in result.unresolved_conflicts:
+        from review_precision import precision_pair
+        rounded=precision_pair(body.question,result.unresolved_conflicts)
+        if rounded:
+            lines=[f"原文「{c.quote}」 [{c.evidence_id}]（PDF 第 {c.page} 页）" for c in rounded]
+            notes.append("原文约数与另一处读数按所示小数位舍入后相符。仅并列展示，两处实验条件仍需核对。")
+        for dispute in ([] if rounded else result.unresolved_conflicts):
             excerpts = [
                 f"第 {c.page} 页 [{c.evidence_id}]「{c.quote}」"
                 for c in (dispute.primary_claim, dispute.secondary_claim)]
             notes.append("两路存在分歧，暂不采纳。请核对原文及适用条件。"+ " / ".join(excerpts))
-        if result.unresolved_conflicts:
+        if result.unresolved_conflicts and not rounded:
             from starlette.concurrency import run_in_threadpool
             from multi_study import _save_evidence
             extra, note = await run_in_threadpool(revisit, chunks, evidence, result.unresolved_conflicts, body.question)
@@ -264,7 +269,7 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
         import adjudicate
         if excluded:
             notes.append("已排除未能对应问题指标或实验条件的引文。")
-        if not local and both and adjudicate.enabled() and (result.unresolved_conflicts or
+        if not rounded and not local and both and adjudicate.enabled() and (result.unresolved_conflicts or
                 (not lines and (excluded or any(received.values()) or mode != "short_fulltext"))):
             from starlette.concurrency import run_in_threadpool
             from multi_study import _save_evidence
@@ -310,7 +315,7 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
         if both and not all(received.values()):
             notes.append("至少一路未找到足够依据，不能视为两路一致。")
         answer = "【结论】"+title+"\n"+("\n".join(lines) or "暂无可采纳的结论，请核对原文。")
-        answer += "\n【局限】" + (" ".join(notes) or "两路独立审读不代表结论一致，请对照原文确认。")
+        answer += "\n【局限】" + (" ".join(notes) or ("两路独立审读不代表结论一致，请对照原文确认。" if both else "仅一路通过检查，请对照原文确认。"))
         if local:
             title=("原文数值存在差异" if local[0]=="metric_disagreement" else "按原文表格定位") + " · "+title
             answer=local_answer+"\n"+title+"。上方依据来自原文检查，不代表模型达成一致。"
@@ -323,7 +328,7 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
         calls.clear()
         yield event("delta", {"text":answer})
         anchors = {e["id"]:[e["quote"]] for e in local_refs}
-        for claim in result.verified_claims:
+        for claim in (rounded or result.verified_claims):
             if f"[{claim.evidence_id}]" in answer and claim.quote:
                 anchors.setdefault(claim.evidence_id, []).append(claim.quote)
         yield event("done", {"review_status":title, "call_id":history_id, "anchors":anchors})

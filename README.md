@@ -2,6 +2,8 @@
 
 # 衡简 · Hengjian
 
+[50 题实测与局限](docs/FINAL.md) · [逐题记录](evaluation/final_results.csv)
+
 **面向科研文献的智能研读与写作工作台**
 
 [V3 在线体验](https://research-agent.top/v3/) · [快速开始](#快速开始) · [技术文档](DUAL_REVIEW.md) · [下载源码](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-next.zip)

@@ -190,7 +190,6 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
                 return tasks,full
             tasks,full=await run_in_threadpool(build)
             answers,count=await adjudicate.review(store,scope.owner_id,selection,body.question,tasks,True)
-            notes=[]
             for n,(ref,quote) in answers.items():
                 row=full[ref]
                 if matrix:
@@ -201,7 +200,14 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
                         evidence=[dict(row,id=ref,source_id=row["id"])])
                     cell.pop("alternatives",None)
                 else:
-                    notes.append(f"复审原文《{row['title']}》「{quote}」[{ref}]")
+                    doc_id=conflicts[int(n)].topic
+                    if row["document_id"]!=doc_id:
+                        continue
+                    position=scope.document_ids.index(doc_id)+1
+                    prefix=f"第{position}篇《{scope.documents[position-1].filename}》"
+                    target=prefix+" 两路存在分歧，暂不采纳。请核对"
+                    updated=f"{prefix} 复审原文「{quote}」[{ref}]（PDF 第 {row['page']} 页）"
+                    answer=re.sub(re.escape(target)+r"\[E\d+\](?: \[E\d+\])*",lambda _:updated,answer,count=1)
                 pool[ref]=row
                 aliases.append(ref)
             if matrix:
@@ -212,7 +218,10 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
                     for alt in cell.get("alternatives",[]):
                         refs="".join("["+r["id"]+"]" for r in alt["evidence"])
                         answer+=f'\n待核对 · {cell["dimension"]} · {alt["provider"]} 原文摘录 {alt["value"]} {refs}'
-            answer+="\n追加复审 "+str(count)+" 次。"+"\n".join(notes)
+            if count:
+                answer+="\n追加复审 "+str(count)+" 次。"
+            if not matrix:
+                aliases=re.findall(r"\[(E\d+)\]",answer)
         if not received:
             yield _event("error",{"message":"两路均未返回有效结果，请稍后重试。"})
             return

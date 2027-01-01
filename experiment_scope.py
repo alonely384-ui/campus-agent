@@ -30,7 +30,7 @@ _ALIAS={"测试集":"test","验证集":"validation","训练集":"train","开发�
 
 def focus_text(question):
     """Strip only trailing contrast reminders after a substantive question."""
-    match=re.search(r"[？?。；;，,]\s*(?:请)?(?:注意区分|区分|不要混[用淆]|不得借用|不要引用|排除|别把|而非|而不是)",question)
+    match=re.search(r"[？?。；;，,]\s*(?:请)?(?:注意区分|区分|不要混[用淆]|不得借用|不要引用|不要回答|不要答|不要用|排除|别把|而非|而不是)",question)
     if match and question[:match.start()].strip():
         return question[:match.start()]
     return question
