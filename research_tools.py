@@ -1,8 +1,12 @@
 """Bounded local planning and evidence selection for user-selected PDF windows."""
 from collections import Counter
+from decimal import Decimal
+from metric_evidence import metric_for, measurement
 from dataclasses import dataclass
 import re
 import unicodedata
+import os
+import logging
 
 from experiment_scope import focus_text, settings, matches
 from paper_retrieval import Paper, ALIASES
@@ -70,6 +74,9 @@ def relevance(task,part,facet):
         return 0
     if facet in SIGNALS and not re.search(SIGNALS[facet],flat,re.I):
         return 0
+    measured=metric_for(task.question)
+    if measured and not measurement(task.question,part):
+        return 0
     wanted=settings(focus_text(task.question))
     if "metric" in wanted and not re.search(r"\d",part):
         return 0
@@ -77,7 +84,7 @@ def relevance(task,part,facet):
         return 0
     def hit(term):
         return any(re.search(r"(?<![a-z0-9])"+re.escape(t)+r"(?![a-z0-9])",flat) for t in term.split("|"))
-    hits=sum(hit(t) for t in task.terms)
+    hits=sum(hit(t) or (measured=="energy" and t.startswith("能耗|")) for t in task.terms)
     if not task.terms and facet=="问题证据":
         return 0
     if hits<len(task.terms):
@@ -96,10 +103,21 @@ def search(task,windows,expanded,previous):
         if not rows:
             continue
         if expanded and len(rows)>12:
-            paper=Paper(rows,use_dense=False)
-            # Weighted lexical retrieval plus explicit-condition candidates.
-            ranked=paper.rank(task.question,limit=12)
-            modes[paper.mode]+=1
+            ranked=None
+            if (task.terms and len(rows)<=64 and os.getenv("HJ_EMBED_DIR") and os.getenv("HJ_RERANK_DIR")):
+                try:
+                    from local_fusion import rank
+                    query=task.question+" "+" ".join(t.replace("|"," ") for t in task.terms if "|" in t)
+                    order,_,_=rank(query,[r["quote"] for r in rows])
+                    ranked=[rows[i] for i in order["rerank"][:12]]
+                    modes["bm25_e5_rrf_minilm"]+=1
+                except Exception:  # ONNX backends expose provider-specific failure classes.
+                    logging.getLogger(__name__).warning("Local fusion unavailable, reverting to section retrieval")
+                    modes["fusion_unavailable"]+=1
+            if ranked is None:
+                paper=Paper(rows,use_dense=False)
+                ranked=paper.rank(task.question,limit=12)
+                modes[paper.mode]+=1
             from itertools import islice
             rows=ranked+list(islice((r for r in rows if r not in ranked and any(
                 relevance(task,p,f) for p in sentences(r) for f in wanted)),4))
@@ -131,15 +149,17 @@ def report(guard,scope,task,pool,best,edges):
         source=refs[key]
         if part not in source["quote"] or not relevance(task,part,facet):
             raise ValueError("证据回查失败")
-        findings.append(dict(source,topic=facet,quote=part))
+        findings.append(dict(source,topic=facet,quote=part,measurement=measurement(task.question,part)))
     for facet in task.facets:
         items=[(i,x) for i,x in enumerate(findings,1) if x["topic"]==facet]
         if not items:
             continue
         settings_set={str(sorted((k,sorted(map(str,v))) for k,v in settings(x["quote"]).items())) for _,x in items}
-        values={m[1] for _,x in items for m in re.finditer(
-            r"(?i)(?:accuracy|准确率|BLEU)\s*(?:is|was|of|为|达到|reached|[:=])?\s*(\d+(?:\.\d+)?%?)",x["quote"])}
-        groups.append(dict(topic=facet,numeric_difference=len(values)>1,count=len(items),mixed=len({bool(NEG.search(x["quote"])) for _,x in items})>1,
+        measurements=[x["measurement"] for _,x in items if x.get("measurement")]
+        units={m["unit"] for m in measurements}
+        values={Decimal(m["value"]) for m in measurements}
+        groups.append(dict(topic=facet,unit_mismatch=len(units)>1,
+                           numeric_difference=len(units)==1 and len(values)>1,count=len(items),mixed=len({bool(NEG.search(x["quote"])) for _,x in items})>1,
                            different=len(settings_set)>1,refs=[f"R{i}" for i,_ in items]))
     ids={x["document_id"] for x in findings}
     if not task.facets:

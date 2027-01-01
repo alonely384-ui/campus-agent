@@ -21,14 +21,14 @@ def run(q,*texts):
 
 def test_gaps_and_conditional_tools():
     a="We propose efficient battery recycling. We reduce energy usage by 24 percent."
-    b="This is a study on optics.|Appendix|The battery stores enough energy to power the station."
+    b="This is a study on optics.|Appendix|The battery energy consumption was 50 Wh."
     with patch("research_plan.extract",side_effect=AssertionError("unused graph")):
         s=run("比较两篇论文的电池能耗",a,b)
         assert len(s[-1]["findings"])==1
         assert s[-1]["findings"][0]["page"]==3
         assert s[-1]["status"]=="insufficient"
         assert s[-2]["tool"]=="expand"
-        s=run("比较两篇论文的电池能耗",b.split("|")[-1],"The battery pack provides energy for a full day.")
+        s=run("比较两篇论文的电池能耗",b.split("|")[-1],"The battery energy consumption was 26 Wh.")
         assert [x.get("tool") for x in s]==["plan","search",None]
         assert s[-1]["status"]=="review"
     s=run("这些论文之间有哪些引用关系？",a,b)

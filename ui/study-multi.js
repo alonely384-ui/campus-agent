@@ -496,7 +496,7 @@
             const data=JSON.parse(line);
             if(data.error) throw Error(data.error);
             status(data.step);
-            log.push(data.step+" · "+data.count);
+            log.push(data.step+" · "+data.count+(data.modes?" · "+JSON.stringify(data.modes):""));
             add("small",result,data.step+" · "+data.count+"　");
             if(!data.findings) continue;
             finished=true;
@@ -522,9 +522,10 @@
               for(const item of data.gaps)add("p",missing,item.title+" · "+item.topic);
             }
             if(data.status==="insufficient") add("p",result,"可用材料不足以跨篇比较");
-            for(const t of data.comparison||[]) add("p",result,t.topic+" · "+t.count+" 篇"+(t.refs?" · "+t.refs.join("、"):"")+(t.numeric_difference?" · 数值不同，需核对实验设置":"")+(t.different?" · 条件存在差异":"")+(t.mixed?"，原文有不同倾向，请核对实验条件":""));
+            for(const t of data.comparison||[]) add("p",result,t.topic+" · "+t.count+" 篇"+(t.refs?" · "+t.refs.join("、"):"")+(t.unit_mismatch?" · 单位或量纲表达不同，未直接比较":"")+(t.numeric_difference?" · 数值不同，需核对实验设置":"")+(t.different?" · 条件存在差异":"")+(t.mixed?"，原文有不同倾向，请核对实验条件":""));
             for(const [i,src] of data.findings.entries()){
               add("h4",result,src.topic+" · "+src.title);
+              if(src.measurement) add("strong",result,src.measurement.value+" "+src.measurement.unit);
               add("blockquote",result,src.quote);
               sourceLink(result,{...src,id:"R"+(i+1)});
             }
