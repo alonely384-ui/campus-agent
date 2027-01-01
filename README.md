@@ -2,17 +2,15 @@
 
 # 衡简 · Hengjian
 
-[50 题实测与局限](docs/FINAL.md) · [逐题记录](evaluation/final_results.csv)
-
 **面向科研文献的智能研读与写作工作台**
 
-[V3 在线体验](https://research-agent.top/v3/) · [快速开始](#快速开始) · [技术文档](DUAL_REVIEW.md) · [下载源码](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-next.zip)
+[下载最新版源码 ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/main.zip) · [快速开始](#快速开始) · [技术架构](docs/NEXT.md) · [50 题验收报告](docs/FINAL.md) · [逐题记录](evaluation/final_results.csv)
 
 </div>
 
-> **Next 开发版**　[架构与实测](docs/NEXT.md) · [40 题评测](evaluation/questions.txt) · [稳定版](https://github.com/alonely384-ui/campus-agent/tree/hengjian-v3)
->
-> 上传相同 PDF 时复用个人库记录，保留不同版本。可为扫描页建立本地 OCR 索引，批量上传论文生成引用星图，或在多篇研读中追踪引用、对照实验条件、提取局限并导出带页码的综述提纲。在线体验仍运行 V3。
+> **当前版本 · 最终版**　视频中的源码链接与仓库首页现已同步。可直接下载本页源码，在本地运行完整项目。
+
+上传相同 PDF 时复用个人库记录，保留不同版本。可为扫描页建立本地 OCR 索引，批量上传论文生成引用星图，或在多篇研读中追踪引用、对照实验条件、提取局限并导出带页码的综述提纲。
 
 衡简把论文检索、双语阅读、跨篇分析与学术写作放在同一工作台。研究者可以从一篇论文出发，沿引用关系扩展阅读范围，将不同工作的实验条件放在一起比较，再把核对过的结论和出处写进综述。
 
@@ -115,7 +113,9 @@
 
 ## 快速开始
 
-[下载 Next ZIP](https://github.com/alonely384-ui/campus-agent/archive/refs/heads/hengjian-next.zip)，完整解压后进入含 `run_demo.py` 的目录。使用 Python 3.11 或 3.12，在 Windows PowerShell 运行以下命令。
+[在线演示](https://research-agent.top/v3/) 与本地源码的功能范围有差异。体验最新功能请按下方步骤在本地运行。另见[双模型配置](DUAL_REVIEW.md)。
+
+下载页首的源码 ZIP，完整解压后进入含 `run_demo.py` 的目录。使用 Python 3.11 或 3.12，在 Windows PowerShell 运行以下命令。
 
 ~~~powershell
 python -m venv .venv
