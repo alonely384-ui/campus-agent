@@ -354,7 +354,7 @@ def install_cloud_study(app, svc, origin: str):
         previous = await run_in_threadpool(store.history, user_id, body.document_id)
         import layout_evidence
         local=None
-        if layout_evidence.request(question) or "bleu" in question.lower():
+        if layout_evidence.LOOKUP.fullmatch(question) or layout_evidence.request(question) or "bleu" in question.lower():
             local=await run_in_threadpool(lambda: layout_evidence.check(path,_extract(path),question))
         if local and not body.dual_review:
             refs=[]

@@ -14,6 +14,7 @@ _WORDS = {"one":"1","two":"2","four":"4","eight":"8"}
 _KEYS = {"rank":"r","秩":"r","批大小":"batchsize","lr":"learningrate","学习率":"learningrate",
          "pdrop":"dropout","α":"alpha"}
 _NAMES = {
+    "split":r"(?<![a-z0-9])(?:test|validation|training|train|dev|development)[\s_-]+(?:set|split|data)(?![a-z])|测试集|验证集|训练集|开发集",
     "size":r"(?<![a-z0-9])(?:base|big|(?:large|small)(?=\s*(?:model|variant|模型|版本)))(?![a-z0-9])",
     "model":r"(?<![a-z0-9])(?:gpt[\s-]?[234](?:\.5)?|llama[\s-]?[23](?:\.\d+)?)(?![a-z0-9.]\d|[a-z0-9])",
     "capacity":r"(?<![a-z0-9_.])\d+(?:\.\d+)?\s*b(?![a-z0-9])",
@@ -23,7 +24,7 @@ _NAMES = {
     "metric":r"(?<![a-z0-9])(?:bleu|rouge[- ]?[12l]|f1|accuracy|perplexity|ppl|precision|recall)(?![a-z0-9])|准确率|困惑度|召回率|精确率",
 }
 _PATTERNS={k:re.compile(v,re.I) for k,v in _NAMES.items()}
-_ALIAS={"英德":"ende","englishtogerman":"ende","英法":"enfr","englishtofrench":"enfr",
+_ALIAS={"测试集":"test","验证集":"validation","训练集":"train","开发集":"dev","英德":"ende","englishtogerman":"ende","英法":"enfr","englishtofrench":"enfr",
         "准确率":"accuracy","困惑度":"ppl","perplexity":"ppl","精确率":"precision","召回率":"recall"}
 
 
@@ -48,6 +49,9 @@ def settings(text):
     for key,pattern in _PATTERNS.items():
         for m in pattern.finditer(text):
             v=re.sub(r"[\s-]","",m.group())
+            if key=="split":
+                v=re.sub(r"(set|split|data)$","",v)
+                v={"training":"train","development":"dev"}.get(v,v)
             if key=="dataset" and v.startswith("wmt"):
                 v="wmt"+v[-2:]
             result.setdefault(key,set()).add(_ALIAS.get(v,v))

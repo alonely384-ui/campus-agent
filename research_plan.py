@@ -40,13 +40,28 @@ def candidates(pool, focus, expanded):
     return best
 
 
-def plan(guard, scope, question):
-    if not re.search("transformer|注意力",question,re.I):
-        raise ValueError("当前任务支持 Transformer 改进方向，请在问题中指定主题")
+def links(scope):
+    graph=[]
+    entries=[(d.filename,d.filename,d.pages) for d in scope.documents]
+    _,edges,_=extract(entries)
+    for edge in edges:
+        i,j=int(edge["source"]),int(edge["target"])
+        graph.append({"from":scope.document_ids[i],"to":scope.document_ids[j],
+                      "page":edge["reference_page"],"method":edge["match_method"]})
+    return graph
+
+
+def plan(guard,scope,question):
+    from research_tools import route, execute
+    task=route(question)
+    specialized=bool(re.search("transformer|注意力",question,re.I) and
+                     re.search("改进方向|演进方向|^transformer$",question,re.I) and not task.graph)
     focus = [t for t in TOPICS if re.search(TOPICS[t],question,re.I) or
              any(k in question and k in t for k in ("归一化","显存","微调","迁移","上下文","规模","算力"))] or list(TOPICS)
     pool=guard.fulltext(scope)
-    yield {"step":"核对选文","count":len(scope.documents),"windows":len(pool)}
+    yield {"step":"任务规划 · "+("方向探索" if specialized else task.kind),
+           "count":len(scope.documents),"windows":len(pool),"tool":"plan",
+           "facets":focus if specialized else task.facets,"graph_requested":specialized or task.graph}
     # Preserve the original windows for verification. Search only body text.
     ends={}
     for doc in scope.documents:
@@ -68,16 +83,14 @@ def plan(guard, scope, question):
                 continue
             src=dict(src,quote=text)
         body.append(src)
+    if not specialized:
+        yield from execute(guard,scope,task,pool,body,links)
+        return
     best=candidates(body,focus,False)
     yield {"step":"检索摘要与引言","count":len(best)}
     graph=[]
     try:
-        entries=[(d.filename,d.filename,d.pages) for d in scope.documents]
-        _,edges,_=extract(entries)
-        for edge in edges:
-            i,j=int(edge["source"]),int(edge["target"])
-            graph.append({"from":scope.document_ids[i],"to":scope.document_ids[j],
-                          "page":edge["reference_page"],"method":edge["match_method"]})
+        graph=links(scope)
         yield {"step":"核对文后引用","count":len(graph)}
     except (ValueError,RuntimeError,IndexError):
         yield {"step":"引用图谱不可用，仅使用原文证据","count":0}
@@ -119,7 +132,7 @@ def install(router,guard):
     async def research(body:MultipleSelection, request:Request):
         scope=await run_in_threadpool(guard.select,request,body.document_ids)
         async def stream():
-            steps=plan(guard,scope,body.question or "Transformer")
+            steps=plan(guard,scope,(body.question or "").strip() or "Transformer")
             try:
                 for _ in range(5):
                     if await request.is_disconnected():

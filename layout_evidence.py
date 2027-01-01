@@ -97,9 +97,68 @@ def discrepancy(chunks,q):
             "原文措辞或实验条件可能不同，不能据此选定唯一结果。",list(hits.values()))
 
 
+LABEL=r"([A-Za-z][A-Za-z0-9_./+-]{0,38})"
+LOOKUP=re.compile(r"(?:查|请查|查询)?表\s*(\d{1,3})\s*[，,:：]?\s*"+LABEL+r"\s*行\s*[，,]?\s*"+LABEL+r"\s*列(?:的值|数值)?(?:是多少|为多少)?[?？。]?",re.I)
+
+
+def lookup(path,q):
+    """Explicit numbered table, one-token labels and a flat numeric body only."""
+    match=LOOKUP.fullmatch(q.strip())
+    if not match:
+        return None
+    number,row,col=match.groups()
+    caption=re.compile(r"(?im)^\s*(?:table|表)\s*"+number+r"\s*[:：.]")
+    found=[]
+    with pymupdf.open(path) as pdf:
+        if len(pdf)>100:
+            return None
+        for page in pdf:
+            raw=page.get_text()
+            if not caption.search(raw):
+                continue
+            if len(re.findall(r"(?im)^\s*(?:table|表)\s*\d+\s*[:：.]",raw))!=1:
+                return None
+            words=[(w[4],(w[0]+w[2])/2,(w[1]+w[3])/2) for w in page.get_text("words")]
+            def line(label):
+                ys=[y for s,x,y in words if label.casefold()==s.casefold()]
+                if len(ys)!=1:
+                    return []
+                return sorted((w for w in words if abs(w[2]-ys[0])<2.5),key=lambda w:w[1])
+            head,values=line(col),line(row)
+            if len(head)<3 or len(head)!=len(values) or values[0][0].casefold()!=row.casefold():
+                return None
+            if not 6<values[0][2]-head[0][2]<280:
+                return None
+            if any(not re.fullmatch(LABEL,s) for s,x,y in head):
+                return None
+            if any(not re.fullmatch(r"[+-]?\d+(?:\.\d+)?%?",s) for s,x,y in values[1:]):
+                return None
+            if any(abs(a[1]-b[1])>5 for a,b in zip(head[1:],values[1:])):
+                return None
+            if any(b[1]-a[1]<14 for a,b in zip(head,head[1:])):
+                return None
+            # Reject intervening section labels or second headers.
+            if any(not re.fullmatch(r"[+-]?\d+(?:\.\d+)?%?",s) and x>head[1][1]-8
+                   for s,x,y in words if head[0][2]+3<y<values[0][2]-3):
+                return None
+            spans=[]
+            for line_items in (head,values):
+                m=re.search(r"(?<!\S)"+r"\s+".join(re.escape(w[0]) for w in line_items)+r"(?!\S)",raw)
+                if not m or len(re.sub(r"\s","",m[0]))<16 or len(m[0])>510:
+                    return None
+                spans.append(m)
+            if not caption.search(raw).end()<spans[0].start()<spans[1].start():
+                return None
+            for i,(s,x,y) in enumerate(head[1:],1):
+                if s.casefold()==col.casefold():
+                    found.append(("table_alignment",f"表 {number} 的 {row} 行、{col} 列为 {values[i][0]}。",
+                        "按单层表头与数值行坐标核对，请同时查看原表单位与脚注。",[(page.number+1,m[0]) for m in spans]))
+    return found[0] if len(found)==1 else None
+
+
 def check(path,chunks,q):
     try:
-        return table(path,q) or discrepancy(chunks,q)
+        return lookup(path,q) or table(path,q) or discrepancy(chunks,q)
     except (ValueError,RuntimeError,OSError):
         return None
 

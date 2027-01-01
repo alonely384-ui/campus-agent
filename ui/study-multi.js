@@ -455,14 +455,26 @@
     panel.innerHTML =
       '<div class="s90-multi-heading"><h2>多篇问答</h2><span id="s90MultiCount">0 / 8</span><a href="reading.html#upload">去上传 PDF ↗</a><button type="button" id="s90MultiRefresh">刷新材料</button><button type="button" id="s90MultiHistory">恢复本组历史</button></div><div id="s90MultiSelected" class="s90-multi-chips"></div><details id="s90MultiPicker" open><summary>从文献库选择论文</summary><input id="s90MultiSearch" type="search" aria-label="搜索多篇材料" placeholder="搜索标题或文件名"><div id="s90MultiDocuments" class="s90-multi-documents"></div></details><label class="s90-multi-check"><input id="s90MultiMatrix" type="checkbox">同时生成逐项对比表</label><label class="s90-comparison-controls">比较维度 <select id="s90ComparisonPreset"><option value="auto">按问题自动确定</option><option value="architecture">架构演进</option><option value="experiment">实验条件与结果</option><option value="custom">自定义</option></select></label><input id="s90ComparisonDimensions" hidden placeholder="例如：参数规模，上下文长度" aria-label="自定义比较维度"><div class="s90-comparison-examples"><button type="button" data-qa="这几篇论文主要讲了什么？">逐篇概述</button><button type="button" data-qa="它们的方法有什么区别？">方法区别</button><button type="button" data-question="比较所选论文的参数规模与上下文长度。">参数与上下文</button><button type="button" data-question="比较所选论文的架构组成与LayerNorm位置变化。">架构与归一化</button><button type="button" data-question="核查各篇的训练硬件、数据集和指标，说明哪些条件需核对后才能比较。">实验条件</button></div><div id="s90MultiMatrixPreview" hidden></div><p id="s90MultiStatus" role="status" aria-live="polite">请选择 2–8 篇文本就绪的论文，建议先选3篇。</p>';
     mode.after(panel);
-    const research = add("button",panel.querySelector(".s90-comparison-examples"),"探索 Transformer 改进方向");
+    const research = add("button",panel.querySelector(".s90-comparison-examples"),"执行研究任务");
+    const prompts=[
+      ["综述提纲","梳理所选论文的方法、结果和局限，生成综述提纲"],
+      ["追踪引用","这些论文之间有哪些引用关系？"],
+      ["查找局限","逐篇列出局限与未来工作"],
+      ["方向探索","找出 Transformer 后续改进方向，并提供可核实的出处"]
+    ];
+    for(const [label,sample] of prompts){
+      const btn=document.createElement("button");
+      btn.type="button";btn.textContent=label;
+      btn.onclick=()=>{byId("q").value=sample;byId("q").focus();status("可修改问题，再点击执行研究任务");};
+      research.before(btn);
+    }
     research.type="button";
     research.id="exploreSelected";
     research.onclick=async()=>{
       if(controller) return;
       const ids=selected().map(row=>row.document_id);
       if(ids.length<2) return status("请先选择 2–8 篇论文");
-      const question=byId("q").value.trim() || "找出 Transformer 后续改进方向，并提供可核实的出处";
+      const question=byId("q").value.trim() || prompts[0][1];
       controller=new AbortController();
       busy(true);
       node("user",question);
@@ -471,6 +483,7 @@
         const response=await post("/study/selection/research",{question,document_ids:ids},controller.signal);
         const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
         let buffer="",finished=false;
+        const log=[];
         const names=Object.fromEntries(selected().map(r=>[r.document_id,r.title||r.filename]));
         while(true){
           const chunk=await reader.read();
@@ -483,20 +496,43 @@
             const data=JSON.parse(line);
             if(data.error) throw Error(data.error);
             status(data.step);
+            log.push(data.step+" · "+data.count);
             add("small",result,data.step+" · "+data.count+"　");
             if(!data.findings) continue;
             finished=true;
+            add("h3",result,(data.task||"方向探索")+" · "+(data.status==="insufficient"?"证据不足":data.status==="partial"?"部分覆盖":"原文已回查"));
             add("p",result,data.warning);
+            const exportButton=add("button",result,"导出原文与核查记录");
+            exportButton.type="button";
+            exportButton.onclick=()=>{
+              const report=[question,data.warning,"",...log,""];
+              for(const [i,src] of data.findings.entries()){
+                report.push("R"+(i+1)+" · "+src.topic+" · "+src.title+" · PDF 第 "+src.page+" 页",
+                  src.quote,"文档 SHA256 "+src.version_hash,"");
+              }
+              for(const e of data.graph)report.push(names[e.from]+" → "+names[e.to]+" · PDF 第 "+e.page+" 页");
+              for(const gap of data.gaps||[])report.push("待核对 · "+gap.title+" · "+gap.topic);
+              const url=URL.createObjectURL(new Blob(["\uFEFF"+report.join("\n")],{type:"text/plain;charset=utf-8"}));
+              const a=document.createElement("a");a.download="衡简-研究记录.txt";a.href=url;a.click();
+              setTimeout(()=>URL.revokeObjectURL(url),30000);
+            };
+            if(data.gaps?.length){
+              const missing=add("details",result,"");
+              add("summary",missing,"未找到直接证据 · "+data.gaps.length+" 项");
+              for(const item of data.gaps)add("p",missing,item.title+" · "+item.topic);
+            }
             if(data.status==="insufficient") add("p",result,"可用材料不足以跨篇比较");
-            for(const t of data.comparison||[]) add("p",result,t.topic+" · "+t.count+" 篇可对读"+(t.mixed?"，原文有不同倾向，请核对实验条件":""));
+            for(const t of data.comparison||[]) add("p",result,t.topic+" · "+t.count+" 篇"+(t.refs?" · "+t.refs.join("、"):"")+(t.numeric_difference?" · 数值不同，需核对实验设置":"")+(t.different?" · 条件存在差异":"")+(t.mixed?"，原文有不同倾向，请核对实验条件":""));
             for(const [i,src] of data.findings.entries()){
               add("h4",result,src.topic+" · "+src.title);
               add("blockquote",result,src.quote);
               sourceLink(result,{...src,id:"R"+(i+1)});
             }
-            if(data.missing.length) add("p",result,"未找到相关原句："+data.missing.join("、"));
+            if(!data.gaps?.length&&data.missing.length&&data.task!=="引用链") add("p",result,"未找到相关原句："+data.missing.join("、"));
+            if(data.task==="引用链"&&!data.graph.length)add("p",result,"未在选文间识别到明确的文后引用。");
             if(data.graph.length){
               const details=add("details",result,"");
+              if(data.task==="引用链")details.open=true;
               add("summary",details,"文后引用关系 · "+data.graph.length);
               for(const e of data.graph)sourceLink(details,{title:names[e.from]+" → "+names[e.to],document_id:e.from,page:e.page,quote:"",id:"参考文献"});
             }

@@ -293,8 +293,11 @@ async def review_events(store, owner, body, evidence, event, chunks, mode, previ
                 first=[c.evidence_id for c in (pair or result.rejected_claims)]
                 ranked=sorted(material,key=lambda e:(e["id"] not in first,
                     ranks.get((e["page"],e["quote"]),99)))
-                tasks[str(n)]=dict(disputed=[c.statement[:350] for c in pair],
-                                   sources={e["id"]:e["quote"] for e in ranked[:10]})
+                sources=adjudicate.eligible_sources(body.question,{e["id"]:e["quote"] for e in ranked[:10]})
+                if sources:
+                    tasks[str(n)]=dict(disputed=[c.statement[:350] for c in pair],sources=sources)
+            if not tasks:
+                notes.append("没有满足问题条件的补充依据，未发起额外模型请求。")
             resolved,attempts=await adjudicate.review(store,owner,body.document_id,body.question,tasks,bool(excluded or result.unresolved_conflicts or result.rejected_claims))
             for n,(ref,excerpt) in resolved.items():
                 page=next(e["page"] for e in material if e["id"]==ref)

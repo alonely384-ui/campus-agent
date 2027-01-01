@@ -36,6 +36,17 @@ def relevant(question,quote,*,single_focus=False):
     return all(re.search(term,quote,re.I) for term in required)
 
 
+def eligible_sources(question,sources):
+    """Only spend a second pass when a window can support the stated conditions."""
+    from experiment_scope import focus_text,settings
+    focus=focus_text(question)
+    if not settings(focus) and not re.search("学习率|显存|优化器|optimizer|learning.rate|warmup|预热|dropout|可训练参数",focus,re.I):
+        return sources
+    return {key:text for key,text in sources.items()
+            if any(relevant(focus,s,single_focus=True)
+                   for s in re.split(r"(?<=[.!?])\s+|[。！？；;]",text) if s.strip())}
+
+
 def enabled():
     return os.getenv("HJ_RECHECK","0")=="1"
 

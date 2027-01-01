@@ -184,7 +184,9 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
                     refs+= [h["alias"] for h in hits]
                     refs+= [k for k,e in pool.items() if e["document_id"]==doc][:2]
                     sources={k:full[k]["quote"] for k in refs if full[k]["document_id"]==doc}
-                    tasks[str(i)]=dict(focus=focus,sources=sources)
+                    sources=adjudicate.eligible_sources(focus,sources)
+                    if sources:
+                        tasks[str(i)]=dict(focus=focus,sources=sources)
                 return tasks,full
             tasks,full=await run_in_threadpool(build)
             answers,count=await adjudicate.review(store,scope.owner_id,selection,body.question,tasks,True)
