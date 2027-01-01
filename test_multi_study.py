@@ -310,7 +310,7 @@ class MultiStudyTest(unittest.TestCase):
                 print("LONG",events[0][1]["prompt_bytes"],events[0][1]["history_turns_used"])
 
     def test_three_real_pdfs_fit_prompt_and_remain_single_mock_call(self):
-        papers=Path(os.environ["TEST_PAPERS"]) if os.environ.get("TEST_PAPERS") else Path(__file__).resolve().parents[3]/"hengjian-v3/demo-data/papers"
+        papers=Path(os.environ["TEST_PAPERS"]) if os.environ.get("TEST_PAPERS") else Path(__file__).resolve().parent/"local-data/papers"
         ids=[self.upload(raw=(papers/name).read_bytes(),filename=name) for name in
              ["1706.03762v7.pdf","2106.09685v2.pdf","2305.14314v1.pdf"]]
         with self.mock_provider(): response=self.ask(ids=ids)
