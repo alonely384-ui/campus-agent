@@ -68,7 +68,11 @@ uploadInput.onchange=async()=>{
  const file=uploadInput.files[0];if(!file)return;
  uploadLink.setAttribute('aria-disabled','true');uploadInput.disabled=true;uploadStatus.textContent='正在上传 PDF…';
  try{const result=await PublicReader.upload(file);uploadStatus.textContent='上传完成，正在打开阅读器…';
- const url=new URL('reader.html',location.href);url.search=new URLSearchParams({paper:result.id+'.pdf',document:result.id,title:result.filename||file.name,page:'1'});location.assign(url.href)
+ const url=new URL('reader.html',location.href);url.search=new URLSearchParams({paper:result.id+'.pdf',document:result.id,title:result.filename||file.name,page:'1'});if(result.related?.length){
+   uploadStatus.textContent='已单独保存，发现相近版本。';
+   const open=document.createElement('a');open.href=url.href;open.textContent='打开本次上传的论文';
+   uploadStatus.append(open);window.hjVersions(uploadStatus,result.id);
+ }else location.assign(url.href)
  }catch(error){uploadStatus.textContent=error.message||'上传失败，请重试'}
  finally{uploadLink.removeAttribute('aria-disabled');uploadInput.disabled=false;uploadInput.value=''}
 };

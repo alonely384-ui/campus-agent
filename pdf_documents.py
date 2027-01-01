@@ -127,6 +127,8 @@ def create_pdf_router(
                     existing = objects / (old + ".pdf")
                     if existing.is_file() and not existing.is_symlink() and hashlib.sha256(existing.read_bytes()).hexdigest() == digest:
                         final.unlink()
+                        conn.execute("INSERT OR IGNORE INTO pdf_profiles(id,profile) VALUES(?,?)",
+                                     (old,json.dumps(profile)))
                         return {"id":old, "filename":name, "size":size, "pages":pages, "sha256":digest,
                                 "duplicate":True, "version":profile["version"], "_blank":profile["blank"],
                                 "download_url":f"/documents/{old}/download"}
@@ -146,6 +148,38 @@ def create_pdf_router(
                 "pages": pages, "sha256": digest, "duplicate":False, "related": candidates[:10],
                 "version":profile["version"], "_blank":profile["blank"],
                 "download_url": f"/documents/{document_id}/download"}
+
+    @router.get("/{document_id}/versions")
+    def versions(document_id: str, request: Request, compare: str = ""):
+        user = principal(request)
+        if user.is_guest or not user.user_id:
+            raise HTTPException(403, "请登录后对照个人论文")
+        if not all(re.fullmatch("[a-f0-9]{32}", k) for k in (document_id, compare or document_id)):
+            raise HTTPException(404, "文献不存在")
+        with closing(sqlite3.connect(database)) as conn:
+            docs = {key: (name, pages, json.loads(profile)) for key, name, pages, profile in conn.execute(
+                "SELECT d.id, d.filename, d.pages, p.profile FROM reader2_documents d "
+                "JOIN pdf_profiles p ON d.id=p.id WHERE d.owner=?", (user.user_id,))}
+        if document_id not in docs:
+            raise HTTPException(404, "没有版本记录，重新上传可建立索引")
+        name, pages, profile = docs[document_id]
+        matches = []
+        for key, (other_name, count, other) in docs.items():
+            if key == document_id:
+                continue
+            relation = pdf_index.related(profile, other)
+            if relation:
+                matches.append(dict(relation, id=key, filename=other_name, pages=count, version=other["version"]))
+        matches.sort(key=lambda m: (m["kind"] == "same_arxiv", m["similarity"]), reverse=True)
+        result = dict(filename=name, pages=pages, version=profile["version"], matches=matches)
+        if compare:
+            if not any(m["id"] == compare for m in matches):
+                raise HTTPException(404, "未找到相关版本")
+            paths = [objects / (key + ".pdf") for key in (compare, document_id)]
+            if any(p.is_symlink() or not p.is_file() for p in paths):
+                raise HTTPException(404, "文献不存在")
+            result["diff"] = pdf_index.text_changes(*paths)
+        return result
 
     @router.post("/upload", status_code=201)
     async def upload(request: Request):

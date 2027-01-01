@@ -37,6 +37,46 @@ def related(a, b):
         return {"kind": "same_arxiv" if same_id else "similar_text", "similarity": round(score, 3)}
 
 
+def text_changes(reference, current):
+    """Page-local excerpts, bounded by text size. Never infer missing OCR or scientific intent."""
+    from difflib import SequenceMatcher
+
+    def read(path):
+        items = {}
+        remaining = 180000
+        with pymupdf.open(path) as pdf:
+            for i in range(min(64, len(pdf))):
+                raw = " ".join(pdf[i].get_text().split())
+                if not raw or len(raw) > remaining:
+                    return items, True
+                remaining -= len(raw)
+                for sentence in re.split(r"(?<=[.!?])\s+|(?<=[。！？])", raw):
+                    if 20 <= len(sentence) <= 550 and "@" not in sentence and "arXiv:" not in sentence:
+                        items.setdefault(sentence, i + 1)
+            return items, len(pdf) > 64
+
+    left, partial_a = read(reference)
+    right, partial_b = read(current)
+    a = [s for s in left if s not in right]
+    b = [s for s in right if s not in left]
+    pairs = []
+    used = set()
+    for old in a[:80]:
+        words = set(old.casefold().split())
+        candidates = [(len(words & tokens) / len(words | tokens), s)
+                      for s in b[:100] if s not in used
+                      for tokens in [set(s.casefold().split())]]
+        score, new = max(candidates, default=(0, ""))
+        if score >= .42 and SequenceMatcher(None, old, new).ratio() >= .64:
+            pairs.append(dict(before=old, after=new, before_page=left[old], after_page=right[new]))
+            used.add(new)
+            if len(pairs) == 4:
+                break
+    return dict(partial=partial_a or partial_b, pairs=pairs,
+                left_only=[dict(page=left[s], text=s) for s in a if not any(p["before"] == s for p in pairs)][:2],
+                right_only=[dict(page=right[s], text=s) for s in b if s not in used][:2])
+
+
 def cachefile(path):
     return Path(path).with_suffix(".ocr.json")
 

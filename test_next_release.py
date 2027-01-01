@@ -117,3 +117,47 @@ def test_native_single_without_old_service(outcome):
             assert "[E99]" not in r.text
     finally:
         f.doCleanups()
+
+def test_versions_owner_and_page_boundaries(users):
+    def send(version, value):
+        data=pdf(f"The final experiment retained {value} validation examples.")
+        return users.client.post("/documents/upload",content=data,headers={
+            **users.headers(),"content-type":"application/pdf","x-filename":"1706.03762"+version+".pdf"
+        }).json()["id"]
+    older=send("v1",75)
+    current=send("v7",81)
+    url=f"/documents/{current}/versions?compare={older}"
+    response=users.client.get(url,headers=users.headers())
+    assert response.status_code==200
+    pair=response.json()["diff"]["pairs"][0]
+    assert pair["before_page"]==pair["after_page"]==1
+    assert "75" in pair["before"] and "81" in pair["after"]
+    assert users.client.get(url,headers=users.headers(users.bob)).status_code==404
+    assert users.client.get(f"/documents/{current}/versions?compare={users.other_owner}",
+                            headers=users.headers()).status_code==404
+
+def test_planner_is_opt_in_and_bounded(users,monkeypatch):
+    for key in ("LLM_MODEL","LLM_BASE_URL","LLM_API_KEY"):
+        monkeypatch.setenv(key,"offline-test")
+    ids=[users.upload("We propose a new encoder for language. Future work will study latency."),
+         users.upload("We use a small decoder for language. Future work will study scaling.")]
+    def ask(**more):
+        r=users.client.post("/study/selection/research",headers=users.headers(),json=dict(
+            document_ids=ids,question="比较两篇论文的方法和局限",**more))
+        return [json.loads(line) for line in r.text.splitlines()]
+    with patch('research_planner.complete',return_value=('{"tools":["methods","limits"]}',{})) as model:
+        assert ask()[-1]["model_calls"]==0
+        model.assert_not_called()
+        steps=ask(model_planning=True)
+        assert len(steps[-1]["findings"])==4 and steps[-1]["model_calls"]==1
+        assert model.await_count==1
+        assert "encoder" not in model.call_args.args[1]
+    for response in ['{"tools":["shell"]}', '{"tools":["graph"],"path":"x"}','bad response']:
+        with patch('research_planner.complete',return_value=(response,{})):
+            steps=ask(model_planning=True)
+            assert "采用本地规划" in steps[0]["step"] and steps[-1]["model_calls"]==1
+    with patch('research_planner.complete') as model:
+        r=users.client.post("/study/selection/research",headers=users.headers(),json=dict(
+            document_ids=[ids[0],users.other_owner],question="比较两篇的方法",model_planning=True))
+        assert r.status_code==404
+        model.assert_not_called()

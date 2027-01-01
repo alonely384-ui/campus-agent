@@ -51,10 +51,10 @@ def links(scope):
     return graph
 
 
-def plan(guard,scope,question):
+def plan(guard,scope,question,proposed=None):
     from research_tools import route, execute
-    task=route(question)
-    specialized=bool(re.search("transformer|注意力",question,re.I) and
+    task=proposed or route(question)
+    specialized=not proposed and bool(re.search("transformer|注意力",question,re.I) and
                      re.search("改进方向|演进方向|^transformer$",question,re.I) and not task.graph)
     focus = [t for t in TOPICS if re.search(TOPICS[t],question,re.I) or
              any(k in question and k in t for k in ("归一化","显存","微调","迁移","上下文","规模","算力"))] or list(TOPICS)
@@ -127,12 +127,21 @@ def plan(guard,scope,question):
            "warning":"按方向列出原文候选。文后引用不代表方法继承，跨实验结果不直接排名。","model_calls":0}
 
 
+class ResearchSelection(MultipleSelection):
+    model_planning: bool = False
+
+
 def install(router,guard):
     @router.post("/research")
-    async def research(body:MultipleSelection, request:Request):
+    async def research(body:ResearchSelection, request:Request):
         scope=await run_in_threadpool(guard.select,request,body.document_ids)
+        question=(body.question or "").strip() or "Transformer"
+        proposed, calls, label = None, 0, ""
+        if body.model_planning:
+            from research_planner import propose
+            proposed, calls, label = await propose(guard,scope,question)
         async def stream():
-            steps=plan(guard,scope,(body.question or "").strip() or "Transformer")
+            steps=plan(guard,scope,question,proposed)
             try:
                 for _ in range(5):
                     if await request.is_disconnected():
@@ -140,6 +149,13 @@ def install(router,guard):
                     item=await run_in_threadpool(next,steps,None)
                     if item is None:
                         break
+                    if label and item.get("tool")=="plan":
+                        tools = list(item["facets"])
+                        if item["graph_requested"]:
+                            tools.append("批内引用")
+                        item["step"]=label+" · "+"、".join(tools)
+                    if "findings" in item:
+                        item.update(model_calls=calls, planner=label or "本地规划")
                     yield json.dumps(item,ensure_ascii=False)+"\n"
             except (HTTPException,ValueError,RuntimeError):
                 yield json.dumps({"error":"证据未通过校验或任务不支持，请核对选文与主题。"},ensure_ascii=False)+"\n"

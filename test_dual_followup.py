@@ -46,6 +46,8 @@ def group():
             wrong=case.behavior=="wrong"
             claims.append(dict(document_id=case.unselected if wrong else doc,topic="answer",statement=quote,
                         evidence_id=alias,page=int(page),quote=quote,value=num))
+            if case.behavior=="bad_page" and name=="Gemini" and doc==case.selected[0]:
+                claims[-1]["page"]+=1
             value=quote if name=="DeepSeek" or doc!=case.selected[0] else num
             cells.append(dict(document_id=doc,dimension="架构组成",status="evidence_found",value=value,
                               condition="",evidence=[dict(id=alias)]))
@@ -182,3 +184,13 @@ def test_explicit_excluded_document(group):
     assert events[-1][0]=="done"
     items=next(d["items"] for e,d in events if e=="evidence")
     assert {i["document_id"] for i in items}=={group.selected[0]}
+
+
+def test_only_count_bound_page_per_paper(group):
+    group.behavior="bad_page"
+    events=ask(group)
+    done=events[-1][1]
+    assert done["partial"] and "缺少双路" in done["review_status"]
+    assert done["located_by_document"][group.selected[0]]==["DeepSeek"]
+    assert done["located_by_document"][group.selected[1]]==["DeepSeek","Gemini"]
+    assert "原文定位：DeepSeek）" in next(d["text"] for k,d in events if k=="delta")

@@ -21,7 +21,7 @@ SIGNALS = {
     "局限与展望":r"\b(?:future (?:work|research|direction\w*)|limitations?|limited by|remains? (?:unclear|open)|fail(?:s|ed)? to|cannot)\b|未来|局限|仍需|有待|不足之处",
 }
 STOP=set("the and how does which this that for are what was use with each paper papers studies study research between from results result methods method please both their compare compare contrast summarize summary review survey limitations limitation future work evidence source sources graph cited by cite cites citation under only report reported provide show where some did all any these can model models".split())
-GENERIC=re.compile("生成|提纲|列出|简述|之间|查找|关注|讨论|请|对比|比较|梳理|总结|分析|概述|综述|这些|所选|论文|文献|研究|作者|材料|模型|有哪些|如何|有什么|了|的|中|分别|逐篇|主要|方法|创新点|结果|局限性|局限|方向|未来|工作|展望|并|与|和|提供|给出|出处|依据|原文|证据|引用关系|引用链|基石|图谱|不同|异同|区别|核查|核对|数据|报告|多少|什么|以及|是否|使用|采用|是多少|是|为|影响|训练|准确率|优化器|验证集|测试集|学习率|指标|实验|各篇|每篇|两篇|几篇|分别|这|个|张|样本|图片|规模|数量")
+GENERIC=re.compile("检查(?=引用|图谱|参考文献)|介绍|生成|提纲|列出|简述|之间|查找|关注|讨论|请|对比|比较|梳理|总结|分析|概述|综述|这些|所选|论文|文献|研究|作者|材料|模型|有哪些|如何|有什么|了|的|中|分别|逐篇|主要|方法|创新点|结果|局限性|局限|方向|未来|工作|展望|并|与|和|提供|给出|出处|依据|原文|证据|引用关系|引用链|基石|图谱|不同|异同|区别|核查|核对|数据|报告|多少|什么|以及|是否|使用|采用|是多少|是|为|影响|训练|准确率|优化器|验证集|测试集|学习率|指标|实验|各篇|每篇|两篇|几篇|分别|这|个|张|样本|图片|规模|数量")
 TRANSLATE={"显存":"memory|vram","测试集":"test set","优化器":"optimizer|adam|sgd","验证集":"validation","学习率":"learning rate","准确率":"accuracy","损失":"loss","能耗":"energy","电池":"battery|batteries","延迟":"latency","推理":"inference","检索":"retrieval","文本":"text","语音识别":"speech recognition","数据集":"dataset","图像":"image","分割":"segmentation","强化学习":"reinforcement learning"}
 NEG=re.compile(r"\b(?:not|never|cannot|worse|fail\w*)\b|未能|无法|没有|不显著",re.I)
 
@@ -47,6 +47,16 @@ def route(question):
     else:
         kind="跨篇比较" if COMPARE.search(q) else "逐篇取证"
         facets=("研究方法",) if re.search(r"方法|架构|methods?|approach",q,re.I) and not settings(q) else ("问题证据",)
+    # Keep independent, explicitly requested evidence dimensions even if
+    # another clause asks for a citation graph or future work.
+    requested = tuple(label for label, pattern in (
+        ("研究方法", r"研究方法|方法|架构|\bmethods?\b"),
+        ("主要结果", r"主要结果|实验结果|结果|\bresults?\b"),
+        ("局限与展望", r"未来工作|局限|展望|limitations?|future work")
+    ) if re.search(pattern, q, re.I))
+    if kind != "综述提纲" and not settings(q) and not metric_for(q) and (
+            len(requested) > 1 or (graph and requested)):
+        kind, facets = "联合取证", requested
     terms=[]
     for word in re.findall(r"[a-zA-Z][a-zA-Z0-9_-]*",q.lower()):
         if word not in STOP and len(word)>1 and word not in terms:
@@ -74,6 +84,14 @@ def relevance(task,part,facet):
         return 0
     if facet in SIGNALS and not re.search(SIGNALS[facet],flat,re.I):
         return 0
+    if facet=="局限与展望":
+        # A truncated window or a weakness of a baseline is not an author limitation.
+        if re.match(r"[a-z]",part) and not re.match(r"(?:we|our|future|this)\b",flat):
+            return 0
+        if not re.search(r"\b(?:future (?:work|research|directions?)|we|our|this (?:paper|study|work|approach|model|method))\b|本文|本研究|我们|未来|有待",flat):
+            return 0
+        if re.search(r"\b(?:baseline|prior work|previous (?:work|methods?)|other approaches)\b|已有研究|以往方法",flat) and not re.search(r"future work|未来工作",flat):
+            return 0
     measured=metric_for(task.question)
     if measured and not measurement(task.question,part):
         return 0

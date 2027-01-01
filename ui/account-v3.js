@@ -36,7 +36,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  dlg.style.cssText='margin:auto;padding:28px;border:1px solid #d5e1f2;border-radius:20px;background:#f8fbff;color:#122443;width:min(360px,90vw);box-sizing:border-box;box-shadow:0 22px 90px #102b5130';
  dlg.innerHTML='<strong style="font:600 22px serif"></strong><p style="font:14px/1.8 system-ui"></p><button style="background:#902c23;color:white;padding:9px 18px;border:0;border-radius:9px;cursor:pointer"></button>　<button style="cursor:pointer">返回</button>';
  dlg.querySelector('strong').textContent=guest?'游客体验':name;
- dlg.querySelector('p').textContent=(guest?'游客仅体验公共样例，个人修改不保存。':'项目、书架、写作草稿按账号保存。')+'当前版本提供公开论文题录、星图、全库洞察和编辑器。支持上传 PDF 与单篇 DeepSeek 云端研读，其他模型能力逐步接入。';
+ dlg.querySelector('p').textContent=(guest?'游客仅体验公共样例，个人修改不保存。':'项目、书架、写作草稿按账号保存。')+'登录后可上传 PDF、对照版本、批量建图和跨篇研读。模型可用性以研读页面为准。';
  const out=dlg.querySelector('button');out.textContent=guest?'退出体验并登录':'退出登录';
  out.onclick=async()=>{await Promise.allSettled([...pending]);const r=await api('auth/logout',{});if(r.ok){for(const k of Object.keys(temp))if(k.startsWith(prefix))temp.removeItem(k);bc.postMessage('logout');location.replace('/v3/')}else out.textContent='退出失败，请重试'};
  dlg.lastElementChild.onclick=()=>dlg.close();document.body.append(dlg);

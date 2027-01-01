@@ -468,6 +468,12 @@
       btn.onclick=()=>{byId("q").value=sample;byId("q").focus();status("可修改问题，再点击执行研究任务");};
       research.before(btn);
     }
+    const planLabel = document.createElement("label");
+    const usePlanner = document.createElement("input");
+    usePlanner.type = "checkbox";
+    usePlanner.id = "useModelPlanner";
+    planLabel.append(usePlanner, " 模型规划（仅发送问题与检索词，使用 1 次研读额度）");
+    research.before(planLabel);
     research.type="button";
     research.id="exploreSelected";
     research.onclick=async()=>{
@@ -480,7 +486,7 @@
       node("user",question);
       const result=node("bot","");
       try {
-        const response=await post("/study/selection/research",{question,document_ids:ids},controller.signal);
+        const response=await post("/study/selection/research",{question,document_ids:ids,model_planning:usePlanner.checked},controller.signal);
         const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
         let buffer="",finished=false;
         const log=[];
@@ -501,6 +507,7 @@
             if(!data.findings) continue;
             finished=true;
             add("h3",result,(data.task||"方向探索")+" · "+(data.status==="insufficient"?"证据不足":data.status==="partial"?"部分覆盖":"原文已回查"));
+            if(data.planner) add("p",result,data.planner+" · 规划请求 "+data.model_calls+" 次 · 原文由本地工具回查");
             add("p",result,data.warning);
             const exportButton=add("button",result,"导出原文与核查记录");
             exportButton.type="button";

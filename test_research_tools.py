@@ -136,3 +136,24 @@ def test_scanned_research():
         assert "99%" not in res.text
     finally:
         f.doCleanups()
+
+
+def test_composite_request_keeps_named_tools_and_scientific_terms():
+    from research_tools import route
+    q = "逐篇列出研究方法与未来工作，并检查引用关系"
+    task = route(q)
+    assert task.graph and task.facets == ("研究方法", "局限与展望")
+    assert not task.terms
+    text = "We propose a lightweight encoder. Future work will study longer texts."
+    result = run(q, text, text)[-1]
+    assert len(result["findings"]) == 4
+    assert "battery" in " ".join(route("比较电池能耗，并检查引用关系").terms)
+
+
+def test_baseline_or_split_word_does_not_establish_a_limitation():
+    for text in ("tion cannot be applied to online learning tasks.",
+                 "Previous methods cannot handle new devices.",
+                 "We show that the baseline cannot handle new devices."):
+        result = run("比较两篇论文的局限", text, "Our model is limited by memory.")[-1]
+        assert [item["quote"] for item in result["findings"]] == ["Our model is limited by memory."]
+        assert result["status"] == "insufficient"

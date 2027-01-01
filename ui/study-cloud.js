@@ -11,6 +11,14 @@
   panel.innerHTML = '<label>从文献库选择 <select id="cloudDocument"><option value="">正在加载论文…</option></select></label><button type="button" id="cloudRefresh">刷新</button><button type="button" id="cloudUpload">上传 PDF</button><input id="cloudPdf" type="file" accept=".pdf,application/pdf" hidden><label hidden style="display:none">历史会话 <select id="cloudHistory"><option value="">选择历史会话</option></select></label><button type="button" id="cloudNew">清屏</button><p id="cloudStatus" role="status" aria-live="polite">单篇云端研读 · DeepSeek 🐋</p>';
   chat.before(panel);
   const select = el('cloudDocument'), history = el('cloudHistory'), status = el('cloudStatus');
+  const versions=document.createElement('span');
+  el('cloudNew').after(versions);
+  function versionButton(){
+    versions.replaceChildren();
+    if(/^[a-f0-9]{32}$/.test(select.value)) window.hjVersions(versions,select.value);
+  }
+  select.addEventListener('change',versionButton);
+  new MutationObserver(versionButton).observe(select,{childList:true});
   function show(text) { status.textContent = text; }
   function registered() { return !!window.hjLogin?.session && window.hjLogin.guest === false; }
   function headers() { return {'Content-Type':'application/json','X-Workspace':window.hjLogin?.session || ''}; }
@@ -157,7 +165,7 @@
     try {
       if (!file.size || file.size > 32*1024*1024 || !/\.pdf$/i.test(file.name)) throw Error('请选择不超过 32 MiB 的非空 PDF');
       const result = await json('/documents/upload', {method:'POST',headers:{'Content-Type':'application/pdf','X-Workspace':window.hjLogin?.session || '','X-Filename':encodeURIComponent(file.name)},body:file});
-      await loadDocuments(String(result.id));await loadHistory();currentSession = null;chat.replaceChildren();show((result.duplicate?'已在个人库中，复用原文':result.related?.length?'发现可能的其他版本，已独立保存':'上传完成，已选择论文')+(['native','indexed'].includes(result.ocr)?'':' · 存在未识别页面'));
+      await loadDocuments(String(result.id));versionButton();await loadHistory();currentSession = null;chat.replaceChildren();show((result.duplicate?'已在个人库中，复用原文':result.related?.length?'发现可能的其他版本，已独立保存':'上传完成，已选择论文')+(['native','indexed'].includes(result.ocr)?'':' · 存在未识别页面'));
     } catch (error) { show(error.message); } finally { busy(false);el('cloudPdf').value = ''; }
   };
   // Handle before the release account gate and legacy send/upload handlers.

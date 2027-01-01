@@ -48,6 +48,7 @@ def merge_tables(tables):
 async def ordinary(fetch, scope, pool, question):
     from multi_study import _checked_block
     evidence = {key:EvidenceItem(key, row["document_id"],row["page"],row["quote"]) for key,row in pool.items()}
+    located = {}
     def parse(raw, name):
         data = json.loads(raw)
         rows = data if isinstance(data,list) else data["claims"]
@@ -65,6 +66,8 @@ async def ordinary(fetch, scope, pool, question):
                 claim, = dual_review.parse(json.dumps({"claims":[row]}),name,evidence)
             except ValueError:
                 continue
+            if type(claim["page"]) is not int or claim["page"] != pool[alias]["page"]:
+                continue
             if not claim_matches(question,claim):
                 off_topic = True
                 continue
@@ -77,6 +80,7 @@ async def ordinary(fetch, scope, pool, question):
             claims.append(claim)
         if rows and not claims and not off_topic:
             raise ValueError("no bound excerpts")
+        located[name] = {c["source"] for c in claims}
         return dict(model=name,claims=claims)
 
     def side(name):
@@ -88,12 +92,14 @@ async def ordinary(fetch, scope, pool, question):
         primary_fn=side(PROVIDERS[0]),secondary_fn=side(PROVIDERS[1]),
         primary_model=PROVIDERS[0],secondary_model=PROVIDERS[1],
         per_call_timeout=38,overall_timeout=40,max_total_calls=2)
-    aliases, lines = [], []
+    aliases, lines, routes = [], [], {}
     for n,doc in enumerate(scope.documents,1):
         key=doc.document_id
         if not any(row["document_id"]==key for row in pool.values()):
             continue
         prefix=f"第{n}篇《{doc.filename}》"
+        routes[key]=[n for n in PROVIDERS if key in located.get(n, set())]
+        label="、".join(routes[key]) or "无"
         claims=[c for c in result.verified_claims if c.source==key]
         conflicts=[c for c in result.unresolved_conflicts if c.topic==key]
         if conflicts:
@@ -103,7 +109,7 @@ async def ordinary(fetch, scope, pool, question):
         elif claims:
             for c in claims:
                 aliases.append(c.evidence_id)
-                lines.append(f"{prefix} {c.statement} [{c.evidence_id}]（PDF 第 {c.page} 页）")
+                lines.append(f"{prefix}（原文定位：{label}） {c.statement} [{c.evidence_id}]（PDF 第 {c.page} 页）")
         else:
             # Never present a rejected paraphrase. Offer only its independently
             # located source span for manual reading.
@@ -113,10 +119,10 @@ async def ordinary(fetch, scope, pool, question):
             from adjudicate import relevant
             if raw and relevant(question,raw.quote):
                 aliases.append(raw.evidence_id)
-                lines.append(f"{prefix} 结论待核对，原文摘录「{raw.quote}」[{raw.evidence_id}]")
+                lines.append(f"{prefix}（原文定位：{label}） 结论待核对，原文摘录「{raw.quote}」[{raw.evidence_id}]")
             else:
                 lines.append(prefix+" 暂无通过原文核验的结论。")
-    return "\n\n".join(lines),aliases,result.unresolved_conflicts
+    return "\n\n".join(lines),aliases,result.unresolved_conflicts,routes
 
 
 async def events(store, guard, scope, selection, pool, body, messages, turns, mode, dimensions, matrices, budget):
@@ -140,6 +146,7 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
         calls=store.reserve(scope.owner_id,selection,body.question,[],pair=True)
         yield _event("meta",dict(review=True,mode="multiple",selection_id=selection,history_turns_used=turns,
                                  retrieval_mode=mode,comparison=body.comparison,call_id=calls[0]))
+        routes={}
         matrix=None
         conflicts=[]
         if dimensions:
@@ -164,7 +171,7 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
                         refs="".join("["+r["id"]+"]" for r in alt["evidence"])
                         answer+=f'\n待核对 · {cell["dimension"]} · {alt["provider"]} 原文摘录 {alt["value"]} {refs}'
         else:
-            answer,aliases,conflicts=await ordinary(fetch,scope,pool,body.question)
+            answer,aliases,conflicts,routes=await ordinary(fetch,scope,pool,body.question)
         import adjudicate
         pending=[c for c in matrix["cells"] if c["status"]=="needs_review"] if matrix else []
         if len(received)==2 and adjudicate.enabled() and (conflicts or pending):
@@ -226,6 +233,11 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
             yield _event("error",{"message":"两路均未返回有效结果，请稍后重试。"})
             return
         title="双模型独立核验" if len(received)==2 else f"仅 {next(iter(received))} 返回，未完成双模型核验"
+        incomplete=any(len(names)<2 for names in routes.values())
+        if incomplete and len(received)==2:
+            title="两路均返回，部分论文缺少双路原文定位"
+        if len(received)==2 and '两路存在分歧' in answer:
+            title='两路均返回，仍有分歧待核对'
         answer=title+"\n\n"+answer
         aliases=list(dict.fromkeys(aliases))
         await run_in_threadpool(guard.resolve_citations,scope,[pool[a]["id"] for a in aliases],list(pool.values()))
@@ -236,7 +248,7 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
                 source["focused_document"]=source["document_id"]
         coverage=_coverage(scope,sources)
         partial=matrix["partial"] if matrix else any(r["status"]=="not_cited" for r in coverage)
-        partial=partial or "结论待核对" in answer or "两路存在分歧" in answer
+        partial=partial or incomplete or "结论待核对" in answer or "两路存在分歧" in answer
         cid=calls[0]
         _save_evidence(store,scope.owner_id,cid,sources)
         if matrix:
@@ -250,7 +262,7 @@ async def events(store, guard, scope, selection, pool, body, messages, turns, mo
         if matrix:
             yield _event("matrix",matrix)
         yield _event("delta",{"text":answer})
-        yield _event("done",dict(review_status=title,call_id=cid,selection_id=selection,coverage=coverage,partial=partial))
+        yield _event("done",dict(review_status=title,located_by_document=routes,call_id=cid,selection_id=selection,coverage=coverage,partial=partial))
     except HTTPException as exc:
         yield _event("error",{"message":exc.detail if isinstance(exc.detail,str) else exc.detail.get("message","核验未完成")})
     except Exception:
